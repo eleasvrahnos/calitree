@@ -58,13 +58,13 @@ export function meetsStandard(skill: Skill, values: number[]): boolean {
 
 const FELT_HINTS: Record<'reps' | 'hold' | 'stretch', Record<Felt, string>> = {
   reps: {
-    easy: 'You could have done 3 or more clean reps on the last set. Bigger jump next time.',
-    good: '1–2 clean reps left on the last set. Normal step up next time.',
+    easy: 'You stopped at the target with 3 or more clean reps to spare. Bigger jump next time. (If you did extra reps, just log them.)',
+    good: '1–2 clean reps to spare on the last set. Normal step up next time.',
     hard: 'Nothing left on the last set, your form broke down, or you needed extra rest. Same target next time.',
   },
   hold: {
-    easy: 'You could have held 10 or more seconds longer on the last set. Bigger jump next time.',
-    good: 'A few seconds left on the last set. Normal step up next time.',
+    easy: 'You stopped at the target with 10 or more seconds to spare. Bigger jump next time. (If you held longer, just log it.)',
+    good: 'A few seconds to spare on the last set. Normal step up next time.',
     hard: 'Shaking at the end, your form broke, or you needed extra rest. Same target next time.',
   },
   stretch: {

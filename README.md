@@ -83,10 +83,16 @@ It uses double progression, per skill:
 
 Per-side skills (archer push-ups, pistols, one-leg levers…): log your weaker side.
 
-**Easy, Good or Hard** is about how much you had left on the **last set**, not how long you rested: Easy means 3+ more
-clean reps (or 10+ more seconds on a hold), Good means 1–2 reps or a few seconds left, Hard means nothing left, form
-breaking down, or needing extra rest. For stretches it's how relaxed you were. Each exercise shows a hint for the rating
-you picked.
+**Easy, Good or Hard** is about how much you had left on the **last set**, not how long you rested: Easy means you
+stopped at the target with 3+ clean reps (or 10+ seconds on a hold) to spare, Good means 1–2 reps or a few seconds to
+spare, Hard means nothing left, form breaking down, or needing extra rest. For stretches it's how relaxed you were. Each
+exercise shows a hint for the rating you picked.
+
+**Extra reps or Easy?** Log what you actually did. On basic strength work (push-ups, squats, pike push-ups…) it's fine
+to keep going past the target, stopping 1–2 reps short of failure and keeping your sets even: the next target jumps to
+your weakest set. Stop at the target and rate it Easy instead on skill and balance work (handstands, planche and lever
+holds, L-sits), tendon-heavy work (negatives, one-arm work, nordic curls, dragon flags), stretches, and on or before
+climbing days.
 
 **Rest** is set per exercise and shown on each exercise card: 90 s for most strength work, 2–3 minutes for the hardest
 skills (planche, levers, one-arm work, muscle-ups), and 30 s for stretches. The rest timer starts when you tick a set.
