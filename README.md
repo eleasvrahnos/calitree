@@ -35,8 +35,8 @@ flag), plus household things like a chair, a wall or a towel.
   session and in the cool-down), and the home screen shows how far along each path you are.
 - **Workout screen:** steppers pre-filled with your targets, a tick per set that starts the **rest timer**, a
   full-screen **hold timer** for static skills (3-second lead-in, beeps at your target), Easy/Good/Hard per exercise,
-  **Swap** for an easier or different skill from the same branch, and warm-up, shoulder-care and cool-down checklists.
-  A workout in progress survives closing the app.
+  and warm-up, shoulder-care and cool-down checklists. You do the exercises and sets you're given; if you go past the
+  target, raise the number on that set. A workout in progress survives closing the app.
 - **Results** after each workout: next targets, skills that met the standard, and anything newly mastered or unlocked.
 - **History:** every workout, with delete. Targets and mastery are recalculated from your history, so deleting a
   workout undoes its effect.
@@ -154,7 +154,7 @@ It then opens full-screen like a native app and works offline.
 | `src/lib/figures.ts` | The drawings: a few joint positions per exercise, with elbows and knees solved from fixed limb lengths |
 | `src/lib/progress.ts` | Target progression, mastery, replaying history, ticking skills, workout summaries |
 | `src/lib/routine.ts` | Building a day's plan from your week, recovery, goals and session length |
-| `src/lib/workout.ts` | A workout in progress, swapping exercises, turning it into a history entry |
+| `src/lib/workout.ts` | A workout in progress and turning it into a history entry |
 | `src/lib/storage.ts` | Settings, today's choices, the workout in progress, IndexedDB data, backups |
 | `src/components/` | UI (Today, TreeView, SkillDialog, DrillDialog, Figure, Workout, ResultsDialog, History, Setup, Settings) |
 

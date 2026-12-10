@@ -1,4 +1,4 @@
-import type { DayType, Felt, Progress, WorkoutLog } from './progress';
+import type { DayType, Felt, WorkoutLog } from './progress';
 import type { Drill, Plan, Role } from './routine';
 import { getSkill } from './skills';
 
@@ -55,28 +55,6 @@ export function startWorkout(plan: Plan, now = Date.now()): ActiveWorkout {
       felt: 'good',
     })),
   };
-}
-
-/** Puts another skill in an exercise's place, at that skill's own target. */
-export function swapExercise(w: ActiveWorkout, index: number, skillId: string, progress: Progress): ActiveWorkout {
-  const skill = getSkill(skillId);
-  const mastered = progress.status[skillId] === 'mastered';
-  const target = progress.states[skillId].target;
-  const sets = mastered ? 2 : skill.standard.sets;
-  const exercises = w.exercises.map((ex, i) =>
-    i === index
-      ? {
-          skillId,
-          target,
-          sets: Array.from({ length: sets }, () => ({ value: target, done: false })),
-          role: skill.branch === 'mobility' ? ('mobility' as const) : mastered ? ('maintenance' as const) : ('strength' as const),
-          reason: `Swapped in for ${getSkill(ex.skillId).name}`,
-          light: mastered || undefined,
-          felt: 'good' as const,
-        }
-      : ex,
-  );
-  return { ...w, exercises };
 }
 
 export function setsDone(w: ActiveWorkout): number {

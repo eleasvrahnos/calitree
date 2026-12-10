@@ -151,7 +151,6 @@ export default function App() {
             {route === 'workout' && active && (
               <Workout
                 workout={active}
-                progress={progress}
                 settings={settings}
                 onOpenSkill={setSkillId}
                 onOpenDrill={openDrill}

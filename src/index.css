@@ -1245,19 +1245,6 @@ main {
   font-size: 0.85rem;
 }
 
-.swap {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--muted);
-}
-
-.swap select {
-  max-width: 150px;
-  padding: 6px 8px;
-  font-size: 0.85rem;
-}
-
 .drill-list {
   list-style: none;
   margin: 0;

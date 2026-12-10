@@ -1,9 +1,9 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
-import { type Felt, type Progress, type WorkoutLog, feltHint } from '../lib/progress';
+import { type Felt, type WorkoutLog, feltHint } from '../lib/progress';
 import { beep, unlockAudio } from '../lib/sound';
 import { type Settings, setActiveWorkout } from '../lib/storage';
-import { type Skill, SKILLS, demoQuery, formatRest, formatSets, getBranch, getSkill, unit } from '../lib/skills';
-import { type ActiveExercise, type ActiveWorkout, setsDone, swapExercise, toLog, totalSets } from '../lib/workout';
+import { type Skill, demoQuery, formatRest, formatSets, getBranch, getSkill, unit } from '../lib/skills';
+import { type ActiveExercise, type ActiveWorkout, setsDone, toLog, totalSets } from '../lib/workout';
 import { figureFor } from '../lib/figures';
 import type { Drill } from '../lib/routine';
 import DemoLink from './DemoLink';
@@ -12,7 +12,6 @@ import Icon from './Icon';
 
 interface WorkoutProps {
   workout: ActiveWorkout;
-  progress: Progress;
   settings: Settings;
   onOpenSkill: (id: string) => void;
   onOpenDrill: (drill: Drill) => void;
@@ -110,22 +109,17 @@ function HoldTimer({ skill, target, sound, onStop, onCancel }: { skill: Skill; t
 interface CardProps {
   ex: ActiveExercise;
   index: number;
-  progress: Progress;
   onChange: (ex: ActiveExercise) => void;
   onSetDone: (index: number, setIndex: number) => void;
   onTime: (setIndex: number) => void;
-  onSwap: (skillId: string) => void;
   onOpenSkill: (id: string) => void;
 }
 
-function ExerciseCard({ ex, index, progress, onChange, onSetDone, onTime, onSwap, onOpenSkill }: CardProps) {
+function ExerciseCard({ ex, index, onChange, onSetDone, onTime, onOpenSkill }: CardProps) {
   const skill = getSkill(ex.skillId);
   const figure = figureFor(skill.id);
   const u = unit(skill);
   const step = skill.measure === 'hold' && skill.step >= 5 ? 5 : 1;
-  const swaps = SKILLS.filter((s) => s.branch === skill.branch && s.id !== skill.id && progress.status[s.id] !== 'locked').sort(
-    (a, b) => a.tier - b.tier || a.lane - b.lane,
-  );
   const setValue = (j: number, value: number) =>
     onChange({ ...ex, sets: ex.sets.map((s, k) => (k === j ? { ...s, value: Math.max(0, Math.min(999, value)) } : s)) });
   const allDone = ex.sets.every((s) => s.done);
@@ -215,25 +209,6 @@ function ExerciseCard({ ex, index, progress, onChange, onSetDone, onTime, onSwap
             </button>
           ))}
         </div>
-        <div className="row">
-          <button className="btn btn-ghost btn-small" onClick={() => onChange({ ...ex, sets: [...ex.sets, { value: ex.target, done: false }] })}>
-            <Icon name="plus" size={14} /> Set
-          </button>
-          {swaps.length > 0 && (
-            <label className="swap">
-              <Icon name="swap" size={14} />
-              <select value="" onChange={(e) => e.target.value && onSwap(e.target.value)} aria-label="Swap for another skill">
-                <option value="">Swap</option>
-                {swaps.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                    {progress.status[s.id] === 'mastered' ? ' (mastered)' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
       </div>
       <p className="muted small felt-hint">
         <strong>{FELT.find((f) => f.value === ex.felt)!.label}:</strong> {feltHint(skill, ex.felt)}
@@ -242,7 +217,7 @@ function ExerciseCard({ ex, index, progress, onChange, onSetDone, onTime, onSwap
   );
 }
 
-export default function Workout({ workout, progress, settings, onOpenSkill, onOpenDrill, onFinish, onDiscard }: WorkoutProps) {
+export default function Workout({ workout, settings, onOpenSkill, onOpenDrill, onFinish, onDiscard }: WorkoutProps) {
   const [rest, setRest] = useState<{ endsAt: number; total: number } | null>(null);
   const [timing, setTiming] = useState<{ ex: number; set: number } | null>(null);
   const now = useNow(rest ? 250 : 1000);
@@ -308,7 +283,6 @@ export default function Workout({ workout, progress, settings, onOpenSkill, onOp
           key={`${i}-${ex.skillId}`}
           ex={ex}
           index={i}
-          progress={progress}
           onChange={(next) => updateExercise(i, next)}
           onSetDone={(ei, j) => markDone(ei, j)}
           onTime={(j) => {
@@ -316,7 +290,6 @@ export default function Workout({ workout, progress, settings, onOpenSkill, onOp
             setRest(null);
             setTiming({ ex: i, set: j });
           }}
-          onSwap={(id) => save(swapExercise(workout, i, id, progress))}
           onOpenSkill={onOpenSkill}
         />
       ))}
