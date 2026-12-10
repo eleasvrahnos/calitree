@@ -1,0 +1,181 @@
+import { createStore, get, set } from 'idb-keyval';
+import { useSyncExternalStore } from 'react';
+import { dateKey } from './dates';
+import type { DayType, ManualMastery, WorkoutLog } from './progress';
+import type { Energy } from './routine';
+import type { BranchId } from './skills';
+import type { ActiveWorkout } from './workout';
+
+export type Theme = 'system' | 'dark' | 'light';
+
+export interface Settings {
+  theme: Theme;
+  /** Seven entries, Sunday first. */
+  schedule: DayType[];
+  minutes: number;
+  climbDaySession: boolean;
+  barOnClimbDays: boolean;
+  autoRest: boolean;
+  sound: boolean;
+  setupDone: boolean;
+  treeBranch: BranchId | 'all';
+}
+
+export const DEFAULT_SETTINGS: Settings = {
+  theme: 'system',
+  schedule: ['rest', 'train', 'climb', 'train', 'climb', 'train', 'train'],
+  minutes: 45,
+  climbDaySession: true,
+  barOnClimbDays: false,
+  autoRest: true,
+  sound: true,
+  setupDone: false,
+  treeBranch: 'all',
+};
+
+/** A tiny external store backed by localStorage, read with useSyncExternalStore. */
+function localStore<T>(key: string, fallback: T, parse: (raw: unknown) => T = (raw) => raw as T) {
+  const listeners = new Set<() => void>();
+  let current: T = fallback;
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) current = parse(JSON.parse(raw));
+  } catch {
+    /* ignore corrupt data */
+  }
+  const subscribe = (cb: () => void) => {
+    listeners.add(cb);
+    return () => listeners.delete(cb);
+  };
+  return {
+    get: () => current,
+    set(next: T) {
+      current = next;
+      if (next === null || next === undefined) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify(next));
+      listeners.forEach((l) => l());
+    },
+    use: () => useSyncExternalStore(subscribe, () => current),
+  };
+}
+
+const settingsStore = localStore<Settings>('ct.settings', DEFAULT_SETTINGS, (raw) => ({ ...DEFAULT_SETTINGS, ...(raw as Partial<Settings>) }));
+
+export const getSettings = settingsStore.get;
+export const useSettings = settingsStore.use;
+export function updateSettings(patch: Partial<Settings>) {
+  settingsStore.set({ ...settingsStore.get(), ...patch });
+}
+
+/** Choices for today only (day type, energy, length). They reset the next day. */
+export interface TodayChoice {
+  date: string;
+  day?: DayType;
+  energy: Energy;
+  minutes?: number;
+}
+
+const todayStore = localStore<TodayChoice | null>('ct.today', null);
+
+export function useTodayChoice(): TodayChoice {
+  const stored = todayStore.use();
+  const today = dateKey();
+  return stored?.date === today ? stored : { date: today, energy: 'normal' };
+}
+
+export function updateTodayChoice(patch: Partial<Omit<TodayChoice, 'date'>>) {
+  const today = dateKey();
+  const stored = todayStore.get();
+  todayStore.set({ ...(stored?.date === today ? stored : { energy: 'normal' as Energy }), ...patch, date: today });
+}
+
+const activeStore = localStore<ActiveWorkout | null>('ct.active', null);
+
+export const getActiveWorkout = activeStore.get;
+export const useActiveWorkout = activeStore.use;
+export const setActiveWorkout = (w: ActiveWorkout | null) => activeStore.set(w);
+
+// ---------- Your data: workouts, skills you marked yourself, goals ----------
+
+export interface UserData {
+  logs: WorkoutLog[];
+  manual: ManualMastery;
+  goals: string[];
+}
+
+const EMPTY: UserData = { logs: [], manual: {}, goals: [] };
+const db = createStore('calitree', 'kv');
+const DATA_KEY = 'data';
+const dataListeners = new Set<() => void>();
+let data: UserData | null = null;
+
+function emit() {
+  dataListeners.forEach((l) => l());
+}
+
+void get<UserData>(DATA_KEY, db)
+  .then((saved) => {
+    data = { ...EMPTY, ...saved };
+  })
+  .catch(() => {
+    data = EMPTY;
+  })
+  .finally(emit);
+
+/** Your data, or null while it loads from the device. */
+export function useData(): UserData | null {
+  return useSyncExternalStore(
+    (cb) => {
+      dataListeners.add(cb);
+      return () => dataListeners.delete(cb);
+    },
+    () => data,
+  );
+}
+
+async function save(next: UserData): Promise<void> {
+  data = next;
+  emit();
+  await set(DATA_KEY, next, db);
+  void requestPersistentStorage();
+}
+
+function current(): UserData {
+  return data ?? EMPTY;
+}
+
+export const saveWorkout = (log: WorkoutLog) => save({ ...current(), logs: [...current().logs, log] });
+export const deleteWorkout = (id: string) => save({ ...current(), logs: current().logs.filter((l) => l.id !== id) });
+export const setManual = (manual: ManualMastery) => save({ ...current(), manual });
+export const setGoals = (goals: string[]) => save({ ...current(), goals });
+export const resetData = () => save(EMPTY);
+
+export interface Backup {
+  app: 'calitree';
+  version: 1;
+  exportedAt: string;
+  data: UserData;
+  settings: Settings;
+}
+
+export function makeBackup(): Backup {
+  return { app: 'calitree', version: 1, exportedAt: new Date().toISOString(), data: current(), settings: getSettings() };
+}
+
+export async function restoreBackup(text: string): Promise<void> {
+  const parsed = JSON.parse(text) as Partial<Backup>;
+  if (parsed.app !== 'calitree' || !parsed.data || !Array.isArray(parsed.data.logs)) {
+    throw new Error("That file isn't a CaliTree backup.");
+  }
+  await save({ ...EMPTY, ...parsed.data });
+  if (parsed.settings) updateSettings(parsed.settings);
+}
+
+let persistRequested = false;
+
+/** Asks the browser not to evict your workout history when space is low. Installed apps usually get this anyway. */
+async function requestPersistentStorage(): Promise<void> {
+  if (persistRequested || !navigator.storage?.persist) return;
+  persistRequested = true;
+  if (!(await navigator.storage.persisted())) await navigator.storage.persist().catch(() => false);
+}

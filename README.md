@@ -1,0 +1,120 @@
+# CaliTree
+
+A personal web app (installable on your phone) for bodyweight training. It has a **skill tree** where fundamentals
+branch into progressions and skills, and a **daily workout** built from where you are in the tree. It's made for a
+climber: it plans around your climbing days and balances all that pulling with pushing, shoulder care and mobility.
+
+Everything is bodyweight. The only equipment is a pull-up bar, plus household things like a chair, a wall or a towel.
+
+## Features
+
+- **Skill tree with 83 skills in six branches:** Push, Balance (handstands), Core, Pull (bar), Legs and Mobility.
+  Each skill unlocks when you've mastered what it needs, sometimes from another branch (the tuck front lever needs
+  pull-ups *and* the hollow body hold). Tap any skill for how to do it, form cues, the standard to master it, your
+  history, what it needs and what it unlocks.
+- **Mastery standards:** every skill has one, like 3 × 15 push-ups or 3 × 15 s tuck front lever. Meet it in **two
+  sessions in a row** and the skill is mastered, which unlocks what comes after it.
+- **Starting point:** tick what you can already do (everything it builds on is ticked too), set your week and pick goals.
+  You can also mark any skill in the tree with **I can already do this**.
+- **A workout every day** that adapts to your progress, your week and yesterday's training. See below.
+- **Goals:** pick skills to work toward. Every step on the way to them gets priority, and the home screen shows how far
+  along each path you are.
+- **Workout screen:** steppers pre-filled with your targets, a tick per set that starts the **rest timer**, a
+  full-screen **hold timer** for static skills (3-second lead-in, beeps at your target), Easy/Good/Hard per exercise,
+  **Swap** for an easier or different skill from the same branch, and warm-up and shoulder-care checklists. A workout in
+  progress survives closing the app.
+- **Results** after each workout: next targets, skills that met the standard, and anything newly mastered or unlocked.
+- **History:** every workout, with delete. Targets and mastery are recalculated from your history, so deleting a
+  workout undoes its effect.
+- Works offline, dark/light theme, export/import a backup file.
+
+## How today's workout is built
+
+You set each weekday as **Train**, **Climb** or **Rest** (and can change just today on the home screen, along with the
+session length and a **Tired** option that drops a set and shortens the session).
+
+- **Training days:** a warm-up matched to what's coming, one exercise from each branch that's allowed today, then
+  mobility and shoulder care. Exercises are ordered so skill work and hard holds come first, while you're fresh.
+- **Climbing days:** a short session for *after* you climb: pushing to balance the pulling, mobility and shoulder care.
+  No pulling or grip. If your harder pushing needs its rest day, it's easy push-ups instead. You can turn the session off,
+  or add two sets of one bar skill (like the front lever) in Settings.
+- **The day before a climbing day:** no pulling or grip work, so you climb fresh.
+- **Rest days:** easy mobility and a little handstand practice.
+- **Recovery:** pushing, pulling, core and legs each get a day off after a hard session. Handstand balance work and
+  mobility can be done every day. Easy maintenance sets don't count.
+
+Within the allowed branches it picks, in order of priority:
+1. steps on the way to your goals;
+2. branches and skills you haven't trained for a while (so different lines of the tree take turns);
+3. skills that have met the standard once and need one more session;
+4. more basic skills before harder ones.
+
+Pushing gets a little extra priority when you climb. When everything unlocked in a branch is mastered, you get 2 easy
+sets of your hardest skill there to keep it fresh. The plan fits the session length you chose: each exercise's time is
+estimated from its sets, work and rest.
+
+### How targets change
+
+It uses double progression, per skill:
+
+- Hit the target on every set → the target goes up one step (1 rep, or 5 s for most holds; smaller for hard statics).
+  Two steps if it felt **Easy**, none if it felt **Hard**. If your weakest set beat the target, the new target starts there.
+- Miss by a little → same target next time.
+- Miss clearly (average more than a step short) → the target goes down a step.
+- The target stops at the mastery standard. Meet the standard twice in a row to master the skill.
+
+Per-side skills (archer push-ups, pistols, one-leg levers…): log your weaker side.
+
+## Your data
+
+Workouts, ticked skills and goals are saved in the browser's IndexedDB on this device; settings and a workout in
+progress are in `localStorage`. The app asks the browser to keep its data permanently. Data is **per device and
+browser**, so use **Settings → Export backup** and **Import backup** to move it. On iPhone, the Home Screen app has its
+own storage separate from Safari tabs, so train inside the installed app.
+
+## Running locally
+
+Requires Node.js 20.19+ (22+ recommended).
+
+```bash
+npm install
+npm run dev        # http://localhost:5174 (5173 is the chess trainer's)
+npm test           # unit tests (vitest)
+npm run lint       # oxlint
+npm run build      # production build in dist/
+npm run preview    # serve the production build
+```
+
+## Deploying to GitHub Pages (free)
+
+1. Create a new **public** repository on GitHub, e.g. `calitree`, and push this folder to its `main` branch.
+2. In the repo: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+3. The workflow in `.github/workflows/deploy.yml` runs tests, builds and publishes on every push to `main`.
+   Your app will be at `https://<you>.github.io/calitree/`.
+
+The build uses relative paths, so it also works on any other static host or at a domain root.
+
+### Install it on your phone
+
+Open the site on your phone, then:
+- **iPhone (Safari):** Share → *Add to Home Screen*.
+- **Android (Chrome):** menu → *Install app* / *Add to Home screen*.
+
+It then opens full-screen like a native app and works offline.
+
+## How it works
+
+- Static single-page app: React + TypeScript + Vite, installable as a PWA. No backend, no accounts.
+- Progress is never stored directly: it's recalculated by replaying your workout history on top of the skills you ticked.
+
+| Path | Purpose |
+| --- | --- |
+| `src/lib/skills.ts` | The skill tree: branches, skills, standards, cues, and graph helpers |
+| `src/lib/progress.ts` | Target progression, mastery, replaying history, ticking skills, workout summaries |
+| `src/lib/routine.ts` | Building a day's plan from your week, recovery, goals and session length |
+| `src/lib/workout.ts` | A workout in progress, swapping exercises, turning it into a history entry |
+| `src/lib/storage.ts` | Settings, today's choices, the workout in progress, IndexedDB data, backups |
+| `src/components/` | UI (Today, TreeView, SkillDialog, Workout, ResultsDialog, History, Setup, Settings) |
+
+Training content is general guidance, not medical advice. Stop if something hurts, and build up wrist and finger
+loading gradually.

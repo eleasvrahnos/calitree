@@ -1,0 +1,179 @@
+import { type Skill, SKILLS, ancestorsOf, descendantsOf, findSkill } from './skills';
+
+export type Felt = 'easy' | 'good' | 'hard';
+export type DayType = 'train' | 'climb' | 'rest';
+
+/** Sessions in a row that must meet a skill's standard before it counts as mastered. */
+export const MASTERY_SESSIONS = 2;
+
+export interface LoggedExercise {
+  skillId: string;
+  /** Sets and per-set target that were planned. */
+  sets: number;
+  target: number;
+  /** Completed sets, in reps or seconds. */
+  values: number[];
+  felt: Felt;
+  /** Easy volume (2 sets of something mastered) that doesn't need a rest day after it. */
+  light?: boolean;
+}
+
+export interface WorkoutLog {
+  id: string;
+  date: string;
+  startedAt: number;
+  finishedAt: number;
+  day: DayType;
+  exercises: LoggedExercise[];
+}
+
+export interface SkillState {
+  /** Per-set target for the next session. */
+  target: number;
+  /** Sessions in a row that met the standard. */
+  streak: number;
+  /** Best single set ever logged. */
+  best: number;
+  sessions: number;
+  lastDate?: string;
+  mastered: boolean;
+  /** Date it was mastered, or undefined when you marked it yourself. */
+  masteredOn?: string;
+  manual: boolean;
+}
+
+export type Status = 'locked' | 'unlocked' | 'mastered';
+
+export interface Progress {
+  states: Record<string, SkillState>;
+  status: Record<string, Status>;
+}
+
+/** Skills you marked as "I can already do this", with the date you marked them. */
+export type ManualMastery = Record<string, string>;
+
+export function meetsStandard(skill: Skill, values: number[]): boolean {
+  return values.filter((v) => v >= skill.standard.value).length >= skill.standard.sets;
+}
+
+/**
+ * Double progression: hit the target on every planned set and the target grows by one step
+ * (two if it felt easy, none if it felt hard). If your weakest set beat the target, the new target
+ * starts there. Clearly missing the target (average more than one step short) lowers it by a step.
+ * The target never goes past the mastery standard.
+ */
+export function nextTarget(skill: Skill, ex: Pick<LoggedExercise, 'sets' | 'target' | 'values' | 'felt'>): number {
+  const { target, values, felt } = ex;
+  if (!values.length) return target;
+  const low = Math.min(...values);
+  const avg = values.reduce((a, b) => a + b, 0) / values.length;
+  let next = target;
+  if (values.length >= ex.sets && low >= target) {
+    const bump = felt === 'easy' ? 2 * skill.step : felt === 'hard' ? 0 : skill.step;
+    next = Math.max(target + bump, low);
+  } else if (target - avg > skill.step) {
+    next = target - skill.step;
+  }
+  return Math.min(skill.standard.value, Math.max(1, next));
+}
+
+export function initialState(skill: Skill): SkillState {
+  return { target: skill.start, streak: 0, best: 0, sessions: 0, mastered: false, manual: false };
+}
+
+export function applyResult(skill: Skill, state: SkillState, ex: LoggedExercise, date: string): SkillState {
+  if (!ex.values.length) return state;
+  const met = meetsStandard(skill, ex.values);
+  const streak = met ? state.streak + 1 : 0;
+  const newlyMastered = !state.mastered && streak >= MASTERY_SESSIONS;
+  return {
+    ...state,
+    target: nextTarget(skill, { ...ex, target: state.target }),
+    streak,
+    best: Math.max(state.best, ...ex.values),
+    sessions: state.sessions + 1,
+    lastDate: date,
+    mastered: state.mastered || newlyMastered,
+    masteredOn: newlyMastered ? date : state.masteredOn,
+  };
+}
+
+export function sortLogs(logs: WorkoutLog[]): WorkoutLog[] {
+  return [...logs].sort((a, b) => a.date.localeCompare(b.date) || a.startedAt - b.startedAt);
+}
+
+/** Replays every logged workout to work out targets, streaks, mastery and what's unlocked. */
+export function computeProgress(logs: WorkoutLog[], manual: ManualMastery = {}): Progress {
+  const states: Record<string, SkillState> = {};
+  for (const s of SKILLS) {
+    states[s.id] = initialState(s);
+    if (manual[s.id]) states[s.id] = { ...states[s.id], mastered: true, manual: true, target: s.standard.value };
+  }
+  for (const log of sortLogs(logs)) {
+    for (const ex of log.exercises) {
+      const skill = findSkill(ex.skillId);
+      if (skill) states[skill.id] = applyResult(skill, states[skill.id], ex, log.date);
+    }
+  }
+  const status: Record<string, Status> = {};
+  for (const s of SKILLS) {
+    status[s.id] = states[s.id].mastered ? 'mastered' : s.requires.every((r) => states[r].mastered) ? 'unlocked' : 'locked';
+  }
+  return { states, status };
+}
+
+/** Marks a skill and everything it builds on as mastered. */
+export function markMastered(manual: ManualMastery, id: string, date: string): ManualMastery {
+  const next = { ...manual };
+  for (const sid of [id, ...ancestorsOf(id)]) next[sid] ??= date;
+  return next;
+}
+
+/** Removes your own mark from a skill and from everything that builds on it. */
+export function unmarkMastered(manual: ManualMastery, id: string): ManualMastery {
+  const drop = new Set([id, ...descendantsOf(id)]);
+  return Object.fromEntries(Object.entries(manual).filter(([sid]) => !drop.has(sid)));
+}
+
+export interface ExerciseResult {
+  skill: Skill;
+  values: number[];
+  oldTarget: number;
+  newTarget: number;
+  metStandard: boolean;
+  streak: number;
+}
+
+export interface WorkoutSummary {
+  exercises: ExerciseResult[];
+  mastered: Skill[];
+  unlocked: Skill[];
+}
+
+/** What changed because of one finished workout. */
+export function summarize(before: Progress, after: Progress, log: WorkoutLog): WorkoutSummary {
+  const exercises: ExerciseResult[] = [];
+  for (const ex of log.exercises) {
+    const skill = findSkill(ex.skillId);
+    if (!skill || !ex.values.length) continue;
+    exercises.push({
+      skill,
+      values: ex.values,
+      oldTarget: before.states[skill.id].target,
+      newTarget: after.states[skill.id].target,
+      metStandard: meetsStandard(skill, ex.values),
+      streak: after.states[skill.id].streak,
+    });
+  }
+  return {
+    exercises,
+    mastered: SKILLS.filter((s) => before.status[s.id] !== 'mastered' && after.status[s.id] === 'mastered'),
+    unlocked: SKILLS.filter((s) => before.status[s.id] === 'locked' && after.status[s.id] === 'unlocked'),
+  };
+}
+
+/** How far along the path to a goal you are: mastered skills out of the goal and everything it needs. */
+export function goalProgress(progress: Progress, goalId: string): { done: number; total: number } {
+  const path = [goalId, ...ancestorsOf(goalId)];
+  return { done: path.filter((id) => progress.status[id] === 'mastered').length, total: path.length };
+}

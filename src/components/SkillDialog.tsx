@@ -1,0 +1,166 @@
+import type { CSSProperties } from 'react';
+import { dateKey, formatDay } from '../lib/dates';
+import { MASTERY_SESSIONS, type Progress, markMastered, unmarkMastered } from '../lib/progress';
+import { type UserData, setGoals, setManual } from '../lib/storage';
+import { childrenOf, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
+import Dialog from './Dialog';
+import Icon from './Icon';
+
+interface SkillDialogProps {
+  skillId: string | null;
+  progress: Progress;
+  data: UserData;
+  onClose: () => void;
+  onOpenSkill: (id: string) => void;
+}
+
+const STATUS_LABEL = { mastered: 'Mastered', unlocked: 'Unlocked', locked: 'Locked' } as const;
+
+function SkillLink({ id, progress, onOpenSkill }: { id: string; progress: Progress; onOpenSkill: (id: string) => void }) {
+  const s = getSkill(id);
+  const status = progress.status[id];
+  return (
+    <li>
+      <button className={`skill-link status-${status}`} onClick={() => onOpenSkill(id)} style={{ '--branch': getBranch(s.branch).color } as CSSProperties}>
+        <Icon name={status === 'mastered' ? 'check' : status === 'unlocked' ? 'unlock' : 'lock'} size={14} />
+        <span>{s.name}</span>
+        <span className="muted small">{getBranch(s.branch).name}</span>
+      </button>
+    </li>
+  );
+}
+
+export default function SkillDialog({ skillId, progress, data, onClose, onOpenSkill }: SkillDialogProps) {
+  const skill = skillId ? findSkill(skillId) : undefined;
+  if (!skill) return <Dialog open={false} title="" onClose={onClose}>{null}</Dialog>;
+
+  const status = progress.status[skill.id];
+  const st = progress.states[skill.id];
+  const branch = getBranch(skill.branch);
+  const goal = data.goals.includes(skill.id);
+  const history = data.logs
+    .flatMap((l) => l.exercises.filter((e) => e.skillId === skill.id).map((e) => ({ date: l.date, values: e.values, at: l.startedAt })))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at)
+    .slice(0, 6);
+  const children = childrenOf(skill.id);
+  const u = unit(skill);
+
+  const toggleGoal = () => void setGoals(goal ? data.goals.filter((g) => g !== skill.id) : [...data.goals, skill.id]);
+  const markDone = () => void setManual(markMastered(data.manual, skill.id, dateKey()));
+  const unmark = () => void setManual(unmarkMastered(data.manual, skill.id));
+
+  return (
+    <Dialog
+      open
+      title={skill.name}
+      onClose={onClose}
+      footer={
+        <>
+          <button className="btn btn-secondary" onClick={toggleGoal}>
+            <Icon name="star" size={16} /> {goal ? 'Remove goal' : 'Make it a goal'}
+          </button>
+          {status !== 'mastered' && (
+            <button className="btn btn-ghost" onClick={markDone} title="Marks this skill and everything it builds on as mastered">
+              <Icon name="check" size={16} /> I can already do this
+            </button>
+          )}
+          {st.manual && (
+            <button className="btn btn-ghost" onClick={unmark} title="Removes your mark from this skill and everything after it">
+              Unmark
+            </button>
+          )}
+        </>
+      }
+    >
+      <div className="skill-tags" style={{ '--branch': branch.color } as CSSProperties}>
+        <span className="chip branch-chip">
+          <span className="dot" /> {branch.name}
+        </span>
+        <span className={`chip status-chip status-${status}`}>{STATUS_LABEL[status]}</span>
+        {skill.milestone && (
+          <span className="chip">
+            <Icon name="trophy" size={12} /> Milestone
+          </span>
+        )}
+        {skill.bar && <span className="chip">Pull-up bar</span>}
+      </div>
+      <p>{skill.summary}</p>
+
+      <h3>How to</h3>
+      <p>{skill.howTo}</p>
+      <ul className="cues">
+        {skill.cues.map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+      </ul>
+      {skill.equipment && <p className="muted small">You need: {skill.equipment}</p>}
+
+      <h3>To master it</h3>
+      <p>
+        {formatSets(skill, skill.standard.sets, skill.standard.value)}
+        {skill.standardNote ? `, ${skill.standardNote}` : ''}, in {MASTERY_SESSIONS} sessions in a row.
+      </p>
+
+      <h3>Your progress</h3>
+      {status === 'locked' ? (
+        <p className="muted">Master what it needs first. It starts at {formatSets(skill, skill.standard.sets, skill.start)}.</p>
+      ) : (
+        <div className="stat-grid">
+          <div>
+            <span className="stat-label">{status === 'mastered' ? 'Standard' : 'Next target'}</span>
+            <strong>
+              {skill.standard.sets} × {st.target} {u}
+            </strong>
+          </div>
+          <div>
+            <span className="stat-label">Best set</span>
+            <strong>{st.best ? `${st.best} ${u}` : '–'}</strong>
+          </div>
+          <div>
+            <span className="stat-label">Sessions</span>
+            <strong>{st.sessions}</strong>
+          </div>
+          <div>
+            <span className="stat-label">{status === 'mastered' ? 'Mastered' : 'At standard'}</span>
+            <strong>
+              {status === 'mastered' ? (st.masteredOn ? formatDay(st.masteredOn) : 'Marked by you') : `${st.streak} of ${MASTERY_SESSIONS}`}
+            </strong>
+          </div>
+        </div>
+      )}
+      {history.length > 0 && (
+        <ul className="skill-history small">
+          {history.map((h) => (
+            <li key={`${h.date}-${h.at}`}>
+              <span className="muted">{formatDay(h.date)}</span>
+              <span>
+                {h.values.join(' · ')} {u}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {skill.requires.length > 0 && (
+        <>
+          <h3>Needs</h3>
+          <ul className="skill-links">
+            {skill.requires.map((r) => (
+              <SkillLink key={r} id={r} progress={progress} onOpenSkill={onOpenSkill} />
+            ))}
+          </ul>
+        </>
+      )}
+      {children.length > 0 && (
+        <>
+          <h3>Unlocks</h3>
+          <ul className="skill-links">
+            {children.map((c) => (
+              <SkillLink key={c.id} id={c.id} progress={progress} onOpenSkill={onOpenSkill} />
+            ))}
+          </ul>
+        </>
+      )}
+    </Dialog>
+  );
+}

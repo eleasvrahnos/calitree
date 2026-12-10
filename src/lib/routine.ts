@@ -1,0 +1,427 @@
+import { addDays, daysBetween, weekday } from './dates';
+import type { DayType, Progress, WorkoutLog } from './progress';
+import { BRANCHES, type BranchId, type Skill, type Stress, SKILLS, ancestorsOf, findSkill, getBranch, getSkill } from './skills';
+
+export type Energy = 'normal' | 'low';
+export type Role = 'skill' | 'strength' | 'maintenance' | 'mobility';
+
+export interface PlanItem {
+  skillId: string;
+  sets: number;
+  target: number;
+  role: Role;
+  reason: string;
+  /** Easy volume that doesn't count toward the rest-day rule. */
+  light?: boolean;
+}
+
+export interface Drill {
+  name: string;
+  dose: string;
+}
+
+export interface Plan {
+  date: string;
+  day: DayType;
+  preClimb: boolean;
+  title: string;
+  notes: string[];
+  warmup: Drill[];
+  items: PlanItem[];
+  finisher: Drill[];
+  /** Estimated length in minutes. */
+  minutes: number;
+}
+
+export interface RoutineInput {
+  date: string;
+  /** Seven entries, Sunday first. */
+  schedule: DayType[];
+  /** Overrides the schedule for this date. */
+  day?: DayType;
+  minutes: number;
+  energy: Energy;
+  climbDaySession: boolean;
+  barOnClimbDays: boolean;
+  goals: string[];
+  progress: Progress;
+  logs: WorkoutLog[];
+}
+
+/** These need a day off after a hard session. */
+const RECOVERING: Stress[] = ['push', 'pull', 'core', 'legs'];
+const STRESS_NAMES: Partial<Record<Stress, string>> = { push: 'pushing', pull: 'pulling', core: 'core', legs: 'legs' };
+
+const BRANCH_WEIGHT: Record<BranchId, number> = { push: 1, balance: 0.8, core: 0.8, pull: 1, legs: 0.8, mobility: 0 };
+/** Climbers pull a lot, so pushing gets extra priority to keep the shoulders balanced. */
+const CLIMBER_PUSH_BONUS = 0.5;
+
+const WARMUP_SECONDS = 300;
+const SHORT_WARMUP_SECONDS = 180;
+const FINISHER_SECONDS = 240;
+
+export function dayTypeOn(schedule: DayType[], date: string): DayType {
+  return schedule[weekday(date)] ?? 'train';
+}
+
+export function isPreClimb(schedule: DayType[], date: string): boolean {
+  return dayTypeOn(schedule, addDays(date, 1)) === 'climb';
+}
+
+/** Whether bar and grip work is off for the day: climbing days and the day before. */
+export function noPullOn(schedule: DayType[], date: string, day = dayTypeOn(schedule, date)): boolean {
+  return day === 'climb' || isPreClimb(schedule, date);
+}
+
+/** The next `count` days with their type, starting at `date`. */
+export function weekAhead(schedule: DayType[], date: string, count = 7) {
+  return Array.from({ length: count }, (_, i) => {
+    const d = addDays(date, i);
+    const day = dayTypeOn(schedule, d);
+    return { date: d, day, noPull: noPullOn(schedule, d, day) };
+  });
+}
+
+/** Training days in a week where pulling is allowed. */
+export function pullDaysPerWeek(schedule: DayType[]): number {
+  return weekAhead(schedule, '2024-01-07').filter((d) => d.day === 'train' && !d.noPull).length;
+}
+
+/** Stresses loaded by hard work logged on `date`. Light maintenance sets don't count. */
+export function stressesOn(logs: WorkoutLog[], date: string): Set<Stress> {
+  const out = new Set<Stress>();
+  for (const log of logs) {
+    if (log.date !== date) continue;
+    for (const ex of log.exercises) {
+      if (ex.values.length && !ex.light) findSkill(ex.skillId)?.stress.forEach((s) => out.add(s));
+    }
+  }
+  return out;
+}
+
+/** Rough time for an exercise: work, a little set-up per set, rest between sets and a minute to switch. */
+export function estimateSeconds(skill: Skill, sets: number, target: number): number {
+  const work = (skill.measure === 'hold' ? target : target * 3) * (skill.perSide ? 2 : 1);
+  return sets * (work + 30) + (sets - 1) * skill.restSec + 60;
+}
+
+interface Candidate {
+  skill: Skill;
+  role: Role;
+  score: number;
+  sets: number;
+  target: number;
+  light?: boolean;
+  note?: string;
+}
+
+interface Context {
+  input: RoutineInput;
+  blocked: Set<Stress>;
+  /** Goal each skill leads to (only for goals not yet mastered). */
+  goalFor: Map<string, string>;
+}
+
+function goalMap(goals: string[], progress: Progress): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const g of goals) {
+    if (!findSkill(g) || progress.status[g] === 'mastered') continue;
+    for (const id of [g, ...ancestorsOf(g)]) if (!out.has(id)) out.set(id, g);
+  }
+  return out;
+}
+
+function isBlocked(skill: Skill, blocked: Set<Stress>): boolean {
+  return skill.stress.some((s) => blocked.has(s));
+}
+
+function daysSince(last: string | undefined, date: string): number {
+  return last ? Math.max(0, daysBetween(last, date)) : 10;
+}
+
+/** Ranks unlocked skills: goal path first, then ones you haven't done for a while, close to mastery, and more basic. */
+function skillScore(skill: Skill, ctx: Context): number {
+  const st = ctx.input.progress.states[skill.id];
+  return (
+    (ctx.goalFor.has(skill.id) ? 3 : 0) +
+    Math.min(daysSince(st.lastDate, ctx.input.date), 10) * 0.2 +
+    (st.streak > 0 ? 0.5 : 0) -
+    skill.tier * 0.15
+  );
+}
+
+function roleOf(skill: Skill): Role {
+  if (skill.branch === 'mobility') return 'mobility';
+  // Handstand balance work is low fatigue and improves with frequent practice.
+  if (skill.branch === 'balance' && skill.stress.every((s) => s === 'wrist')) return 'skill';
+  return 'strength';
+}
+
+function setsFor(skill: Skill, ctx: Context): number {
+  const sets = skill.standard.sets;
+  return ctx.input.energy === 'low' && skill.branch !== 'mobility' ? Math.max(2, sets - 1) : sets;
+}
+
+function rankBranch(branch: BranchId, ctx: Context, blocked = ctx.blocked): Skill[] {
+  const { progress } = ctx.input;
+  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'unlocked' && !isBlocked(s, blocked)).sort(
+    (a, b) => skillScore(b, ctx) - skillScore(a, ctx) || a.tier - b.tier || a.id.localeCompare(b.id),
+  );
+}
+
+/** The hardest mastered skill in a branch, to keep it trained once everything unlocked is mastered. */
+function maintenanceSkill(branch: BranchId, ctx: Context, blocked = ctx.blocked): Skill | undefined {
+  const { progress } = ctx.input;
+  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'mastered' && !isBlocked(s, blocked)).sort(
+    (a, b) => b.tier - a.tier || a.id.localeCompare(b.id),
+  )[0];
+}
+
+function candidate(skill: Skill, ctx: Context, extra = 0): Candidate {
+  const st = ctx.input.progress.states[skill.id];
+  const role = roleOf(skill);
+  const branchLast = SKILLS.filter((s) => s.branch === skill.branch)
+    .map((s) => ctx.input.progress.states[s.id].lastDate)
+    .filter((d): d is string => !!d)
+    .sort()
+    .at(-1);
+  const climber = ctx.input.schedule.includes('climb');
+  const score =
+    BRANCH_WEIGHT[skill.branch] +
+    (climber && skill.stress.includes('push') ? CLIMBER_PUSH_BONUS : 0) +
+    Math.min(daysSince(branchLast, ctx.input.date), 7) * 0.3 +
+    skillScore(skill, ctx) +
+    (role === 'skill' ? 1 : 0) +
+    extra;
+  return { skill, role, score, sets: setsFor(skill, ctx), target: st.target };
+}
+
+function maintenanceCandidate(skill: Skill, note?: string): Candidate {
+  return { skill, role: 'maintenance', score: BRANCH_WEIGHT[skill.branch] - 1, sets: 2, target: skill.standard.value, light: true, note };
+}
+
+function itemSeconds(c: Candidate): number {
+  return estimateSeconds(c.skill, c.sets, c.target);
+}
+
+function mobilityCandidates(ctx: Context): Candidate[] {
+  const ranked = rankBranch('mobility', ctx).map((s) => candidate(s, ctx));
+  if (ranked.length) return ranked;
+  const m = maintenanceSkill('mobility', ctx);
+  return m ? [maintenanceCandidate(m)] : [];
+}
+
+function reasonFor(c: Candidate, ctx: Context): string {
+  if (c.note) return c.note;
+  const st = ctx.input.progress.states[c.skill.id];
+  const goal = ctx.goalFor.get(c.skill.id);
+  if (c.role === 'maintenance') return `Everything unlocked in ${getBranch(c.skill.branch).name} is mastered. Keep it sharp.`;
+  if (goal === c.skill.id) return 'Your goal';
+  if (goal) return `On the way to ${getSkill(goal).name}`;
+  if (st.streak > 0) return 'Meet the standard once more to master it';
+  if (!st.sessions) return 'Newly unlocked';
+  if (c.role === 'skill') return 'Skill practice, best done fresh';
+  if (c.role === 'mobility') return 'Mobility';
+  return `Next step in ${getBranch(c.skill.branch).name}`;
+}
+
+const ORDER: Record<Role, number> = { skill: 0, strength: 1, maintenance: 2, mobility: 4 };
+
+function orderKey(c: Candidate): number {
+  if (c.role === 'strength') return c.skill.branch === 'core' ? 3 : c.skill.measure === 'hold' ? 1 : 1.5;
+  return ORDER[c.role];
+}
+
+function toItems(chosen: Candidate[], ctx: Context): PlanItem[] {
+  return [...chosen]
+    .sort((a, b) => orderKey(a) - orderKey(b))
+    .map((c) => ({
+      skillId: c.skill.id,
+      sets: c.sets,
+      target: c.target,
+      role: c.role,
+      reason: reasonFor(c, ctx),
+      ...(c.light ? { light: true } : {}),
+    }));
+}
+
+function warmupFor(items: PlanItem[], short: boolean): Drill[] {
+  const skills = items.map((i) => getSkill(i.skillId));
+  const has = (s: Stress) => skills.some((k) => k.stress.includes(s));
+  const drills: Drill[] = [
+    { name: 'Jog in place or jumping jacks', dose: short ? '30 s' : '1 min' },
+    { name: 'Arm circles', dose: '10 each way' },
+    { name: 'Cat-cow', dose: '8 slow reps' },
+  ];
+  if (has('wrist') || has('push')) drills.push({ name: 'Wrist circles and palm rocks', dose: '10 each' });
+  if (has('push') || has('pull')) drills.push({ name: 'Scapular push-ups', dose: '10' });
+  if (skills.some((k) => k.bar)) drills.push({ name: 'Dead hang and scap pulls', dose: '20 s + 5 reps' });
+  if (has('legs')) drills.push({ name: 'Deep squat with knee pushes', dose: '30 s' });
+  return drills;
+}
+
+/** Shoulder care that balances climbing. */
+const PREHAB: Drill[] = [
+  { name: 'Prone Y-T-W raises', dose: '2 × 8 of each letter' },
+  { name: 'Scapular push-ups', dose: '2 × 12' },
+  { name: 'Forearm extensor stretch', dose: '30 s per arm' },
+];
+
+function finish(
+  ctx: Context,
+  base: Pick<Plan, 'title' | 'notes'>,
+  chosen: Candidate[],
+  warmup: Drill[],
+  finisher: Drill[],
+  warmupSeconds: number,
+): Plan {
+  const { input } = ctx;
+  const items = toItems(chosen, ctx);
+  const seconds = chosen.reduce((t, c) => t + itemSeconds(c), 0) + (warmup.length ? warmupSeconds : 0) + (finisher.length ? FINISHER_SECONDS : 0);
+  const day = input.day ?? dayTypeOn(input.schedule, input.date);
+  return {
+    date: input.date,
+    day,
+    preClimb: isPreClimb(input.schedule, input.date),
+    ...base,
+    warmup,
+    items,
+    finisher,
+    minutes: Math.round(seconds / 60),
+  };
+}
+
+function climbDayPlan(ctx: Context): Plan {
+  const { input } = ctx;
+  if (!input.climbDaySession) {
+    return finish(ctx, { title: 'Climbing day', notes: ['Enjoy your climb. Turn on the after-climbing session in Settings for a short workout to balance it.'] }, [], [], [], 0);
+  }
+  const notes = ['Do this after you climb: pushing to balance the pulling, then mobility. No pulling or grip work.'];
+  let remaining = Math.min(input.minutes, 25) * 60 - FINISHER_SECONDS;
+  const chosen: Candidate[] = [];
+  const add = (c: Candidate | undefined, force = false) => {
+    if (!c || chosen.some((x) => x.skill.id === c.skill.id)) return;
+    const t = itemSeconds(c);
+    if (!force && t > remaining) return;
+    chosen.push(c);
+    remaining -= t;
+  };
+
+  const push = rankBranch('push', ctx)[0];
+  if (push) add(candidate(push, ctx), true);
+  else {
+    // Your harder push work needs its rest day, but easy pushing still balances the climbing.
+    const easy = maintenanceSkill('push', ctx, new Set<Stress>(['pull', 'grip']));
+    if (easy) add(maintenanceCandidate(easy, 'Easy pushing to balance climbing'), true);
+  }
+
+  if (input.barOnClimbDays) {
+    // Only the rest-day rule applies here; the user chose to do bar work on climbing days.
+    const blocked = new Set(RECOVERING.filter((s) => stressesOn(input.logs, addDays(input.date, -1)).has(s)));
+    const bar = rankBranch('pull', ctx, blocked).find((s) => s.measure === 'hold') ?? rankBranch('pull', ctx, blocked)[0];
+    if (bar) {
+      add({ ...candidate(bar, ctx), sets: 2 }, true);
+      notes[0] = 'Do this after you climb: one bar skill while you’re warm, pushing to balance the pulling, then mobility.';
+    }
+  }
+
+  const press = rankBranch('balance', ctx).find((s) => s.stress.includes('push'));
+  if (press) add(candidate(press, ctx));
+  for (const m of mobilityCandidates(ctx).slice(0, 2)) add(m, chosen.every((c) => c.role !== 'mobility'));
+  return finish(ctx, { title: 'After climbing', notes }, chosen, [], PREHAB, 0);
+}
+
+function restDayPlan(ctx: Context): Plan {
+  const { input } = ctx;
+  let remaining = Math.min(input.minutes, 30) * 60 - SHORT_WARMUP_SECONDS;
+  const chosen: Candidate[] = [];
+  const handstand = input.energy === 'normal' ? rankBranch('balance', ctx).find((s) => roleOf(s) === 'skill') : undefined;
+  if (handstand) {
+    const c = candidate(handstand, ctx);
+    chosen.push(c);
+    remaining -= itemSeconds(c);
+  }
+  for (const m of mobilityCandidates(ctx)) {
+    if (chosen.filter((c) => c.role !== 'skill').length >= 3) break;
+    if (itemSeconds(m) <= remaining || chosen.every((c) => c.role !== 'mobility')) {
+      chosen.push(m);
+      remaining -= itemSeconds(m);
+    }
+  }
+  const warmup: Drill[] = [
+    { name: 'Easy walk or light movement', dose: '2 min' },
+    { name: 'Wrist circles and palm rocks', dose: '10 each' },
+  ];
+  return finish(ctx, { title: 'Rest day', notes: ['Easy mobility and a little skill practice. Nothing that makes you sore.'] }, chosen, warmup, [], SHORT_WARMUP_SECONDS);
+}
+
+function trainDayPlan(ctx: Context): Plan {
+  const { input } = ctx;
+  const notes: string[] = [];
+  if (noPullOn(input.schedule, input.date, 'train')) notes.push('You climb tomorrow, so no pulling or grip work today.');
+  const yesterday = RECOVERING.filter((s) => stressesOn(input.logs, addDays(input.date, -1)).has(s));
+  if (yesterday.length) {
+    const names = yesterday.map((s) => STRESS_NAMES[s]).join(' and ');
+    notes.push(`You trained ${names} yesterday, so ${yesterday.length > 1 ? 'they rest' : 'it rests'} today.`);
+  }
+
+  const short = input.minutes < 30;
+  const warmupSeconds = short ? SHORT_WARMUP_SECONDS : WARMUP_SECONDS;
+  const finisher = input.minutes >= 30 ? PREHAB : [];
+  let remaining = input.minutes * 60 * (input.energy === 'low' ? 0.75 : 1) - warmupSeconds - (finisher.length ? FINISHER_SECONDS : 0);
+
+  const chosen: Candidate[] = [];
+  const mobility = mobilityCandidates(ctx);
+  if (!short && mobility[0]) remaining -= itemSeconds(mobility[0]);
+
+  const firsts: Candidate[] = [];
+  const seconds: Candidate[] = [];
+  for (const b of BRANCHES) {
+    if (b.id === 'mobility') continue;
+    const ranked = rankBranch(b.id, ctx);
+    if (ranked.length) {
+      firsts.push(candidate(ranked[0], ctx));
+      const other = ranked.find((s) => s.lane !== ranked[0].lane);
+      if (other) seconds.push(candidate(other, ctx, -1.5));
+    } else {
+      const m = maintenanceSkill(b.id, ctx);
+      if (m) seconds.push(maintenanceCandidate(m));
+    }
+  }
+  const byScore = (a: Candidate, b: Candidate) => b.score - a.score || a.skill.id.localeCompare(b.skill.id);
+  for (const c of [...firsts.sort(byScore), ...seconds.sort(byScore)]) {
+    const t = itemSeconds(c);
+    if (t <= remaining || chosen.length < 2) {
+      chosen.push(c);
+      remaining -= t;
+    }
+  }
+  if (!chosen.length) notes.push('Everything you can train needs a rest today, so it’s mobility only.');
+
+  if (!short && mobility[0]) {
+    chosen.push(mobility[0]);
+    for (const m of mobility.slice(1)) {
+      if (itemSeconds(m) > remaining) break;
+      chosen.push(m);
+      remaining -= itemSeconds(m);
+    }
+  } else if (!chosen.length && mobility[0]) {
+    chosen.push(mobility[0]);
+  }
+
+  const title = input.energy === 'low' ? 'Easy training day' : 'Training day';
+  return finish(ctx, { title, notes }, chosen, warmupFor(toItems(chosen, ctx), short), finisher, warmupSeconds);
+}
+
+export function buildPlan(input: RoutineInput): Plan {
+  const day = input.day ?? dayTypeOn(input.schedule, input.date);
+  const blocked = new Set<Stress>(RECOVERING.filter((s) => stressesOn(input.logs, addDays(input.date, -1)).has(s)));
+  if (noPullOn(input.schedule, input.date, day)) {
+    blocked.add('pull');
+    blocked.add('grip');
+  }
+  const ctx: Context = { input, blocked, goalFor: goalMap(input.goals, input.progress) };
+  if (day === 'climb') return climbDayPlan(ctx);
+  if (day === 'rest') return restDayPlan(ctx);
+  return trainDayPlan(ctx);
+}

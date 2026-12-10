@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import type { DayType, WorkoutLog } from './progress';
+import { computeProgress, markMastered } from './progress';
+import { type RoutineInput, buildPlan, pullDaysPerWeek } from './routine';
+import { getSkill } from './skills';
+
+// 2026-03-02 is a Monday. Climbing on Tuesday and Thursday.
+const SCHEDULE: DayType[] = ['rest', 'train', 'climb', 'train', 'climb', 'train', 'train'];
+const MON = '2026-03-02';
+const TUE = '2026-03-03';
+const FRI = '2026-03-06';
+const SAT = '2026-03-07';
+const SUN = '2026-03-08';
+
+/** An intermediate climber: push-ups, pull-ups, planks, squats and the basics mastered. */
+const manual = ['push-up', 'pull-up', 'hollow-hold', 'squat', 'glute-bridge', 'pike-fold', 'deep-squat-hold', 'arch-hold'].reduce(
+  (m, id) => markMastered(m, id, '2026-01-01'),
+  {},
+);
+
+function plan(date: string, extra: Partial<RoutineInput> = {}) {
+  const logs = extra.logs ?? [];
+  return buildPlan({
+    date,
+    schedule: SCHEDULE,
+    minutes: 45,
+    energy: 'normal',
+    climbDaySession: true,
+    barOnClimbDays: false,
+    goals: [],
+    progress: computeProgress(logs, manual),
+    logs,
+    ...extra,
+  });
+}
+
+const skills = (p: ReturnType<typeof plan>) => p.items.map((i) => getSkill(i.skillId));
+const loads = (p: ReturnType<typeof plan>, stress: string) => skills(p).some((s) => s.stress.includes(stress as never));
+
+describe('buildPlan', () => {
+  it('skips pulling and grip the day before climbing', () => {
+    const p = plan(MON);
+    expect(p.day).toBe('train');
+    expect(loads(p, 'pull') || loads(p, 'grip')).toBe(false);
+    expect(p.notes.join(' ')).toMatch(/climb tomorrow/);
+  });
+
+  it('gives climbing days a short pushing and mobility session without pulling', () => {
+    const p = plan(TUE);
+    expect(p.title).toBe('After climbing');
+    expect(loads(p, 'push')).toBe(true);
+    expect(loads(p, 'pull') || loads(p, 'grip')).toBe(false);
+    expect(skills(p).some((s) => s.branch === 'mobility')).toBe(true);
+    expect(plan(TUE, { climbDaySession: false }).items).toEqual([]);
+  });
+
+  it('falls back to easy pushing after climbing when pushing was trained the day before', () => {
+    const mon = plan(MON);
+    const log: WorkoutLog = {
+      id: 'mon',
+      date: MON,
+      startedAt: 1,
+      finishedAt: 2,
+      day: 'train',
+      exercises: mon.items.map((i) => ({ skillId: i.skillId, sets: i.sets, target: i.target, values: Array(i.sets).fill(i.target), felt: 'good' })),
+    };
+    expect(loads(mon, 'push')).toBe(true);
+    const tue = plan(TUE, { logs: [log] });
+    const easy = tue.items.find((i) => i.light);
+    expect(easy?.skillId).toBe('push-up');
+    expect(tue.items.filter((i) => !i.light).every((i) => !getSkill(i.skillId).stress.includes('push'))).toBe(true);
+  });
+
+  it('allows one bar skill after climbing when turned on', () => {
+    const p = plan(TUE, { barOnClimbDays: true });
+    expect(skills(p).filter((s) => s.stress.includes('pull'))).toHaveLength(1);
+  });
+
+  it('works toward a goal when pulling is allowed', () => {
+    const p = plan(FRI, { goals: ['front-lever'] });
+    expect(p.items.map((i) => i.skillId)).toContain('tuck-front-lever');
+    expect(p.items.find((i) => i.skillId === 'tuck-front-lever')!.reason).toBe('On the way to Front lever');
+  });
+
+  it('rests whatever was trained yesterday', () => {
+    const fri = plan(FRI);
+    const log: WorkoutLog = {
+      id: 'fri',
+      date: FRI,
+      startedAt: 1,
+      finishedAt: 2,
+      day: 'train',
+      exercises: fri.items.map((i) => ({ skillId: i.skillId, sets: i.sets, target: i.target, values: Array(i.sets).fill(i.target), felt: 'good' })),
+    };
+    const trained = new Set(skills(fri).flatMap((s) => s.stress.filter((x) => ['push', 'pull', 'core', 'legs'].includes(x))));
+    const sat = plan(SAT, { logs: [log] });
+    for (const s of skills(sat)) expect(s.stress.filter((x) => trained.has(x)), s.id).toEqual([]);
+  });
+
+  it('fits more work into a longer session', () => {
+    const short = plan(SAT, { minutes: 20 });
+    const long = plan(SAT, { minutes: 60 });
+    expect(long.items.length).toBeGreaterThan(short.items.length);
+    expect(long.minutes).toBeLessThanOrEqual(65);
+  });
+
+  it('keeps rest days to mobility and handstand practice', () => {
+    const p = plan(SUN);
+    expect(p.title).toBe('Rest day');
+    for (const s of skills(p)) expect(s.stress.every((x) => x === 'wrist'), s.id).toBe(true);
+  });
+});
+
+describe('pullDaysPerWeek', () => {
+  it('counts training days that are not before a climbing day', () => {
+    expect(pullDaysPerWeek(SCHEDULE)).toBe(2); // Friday and Saturday
+    expect(pullDaysPerWeek(['train', 'climb', 'train', 'climb', 'train', 'climb', 'rest'])).toBe(0);
+  });
+});

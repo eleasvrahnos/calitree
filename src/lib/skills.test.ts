@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { SKILLS, ancestorsOf, findSkill } from './skills';
+
+describe('skill tree data', () => {
+  it('has unique ids and only known prerequisites', () => {
+    expect(new Set(SKILLS.map((s) => s.id)).size).toBe(SKILLS.length);
+    for (const s of SKILLS) for (const r of s.requires) expect(findSkill(r), `${s.id} requires ${r}`).toBeDefined();
+  });
+
+  it('places every prerequisite on an earlier tier, so the tree has no cycles', () => {
+    for (const s of SKILLS) {
+      for (const r of s.requires) expect(findSkill(r)!.tier, `${r} → ${s.id}`).toBeLessThan(s.tier);
+    }
+  });
+
+  it('gives every skill its own spot in the tree view', () => {
+    const spots = SKILLS.map((s) => `${s.branch}/${s.lane}/${s.tier}`);
+    expect(new Set(spots).size).toBe(spots.length);
+  });
+
+  it('starts every skill at or below its standard', () => {
+    for (const s of SKILLS) {
+      expect(s.start, s.id).toBeGreaterThanOrEqual(1);
+      expect(s.start, s.id).toBeLessThanOrEqual(s.standard.value);
+    }
+  });
+
+  it('follows prerequisites across branches', () => {
+    expect(ancestorsOf('tuck-front-lever')).toEqual(new Set(['pull-up', 'negative-pull-up', 'scap-pull', 'dead-hang', 'hollow-hold', 'plank']));
+  });
+});
