@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react';
-import { WEEKDAYS, WEEKDAYS_SHORT, addDays, formatLongDay, weekday } from '../lib/dates';
+import { WEEKDAYS, WEEKDAYS_SHORT, addDays, dateKey, formatLongDay, weekday } from '../lib/dates';
 import { type DayType, type Progress, goalProgress } from '../lib/progress';
 import { type Drill, type Plan, buildPlan, noPullOn, pullDaysPerWeek } from '../lib/routine';
-import { type Settings, type UserData, updateTodayChoice, useTodayChoice } from '../lib/storage';
-import { ancestorsOf, formatSets, getBranch, getSkill } from '../lib/skills';
+import type { Settings, UserData } from '../lib/storage';
+import { ancestorsOf, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
 import type { ActiveWorkout } from '../lib/workout';
 import Icon, { type IconName } from './Icon';
 
@@ -22,8 +22,6 @@ const DAY_TYPES: { value: DayType; label: string; icon: IconName }[] = [
   { value: 'climb', label: 'Climb', icon: 'mountain' },
   { value: 'rest', label: 'Rest', icon: 'moon' },
 ];
-
-const MINUTES = [20, 30, 45, 60];
 
 function DrillDetails(props: { title: string; noun: string; drills: Drill[]; open?: boolean; onOpenDrill: (drill: Drill) => void }) {
   const { title, noun, drills, open, onOpenDrill } = props;
@@ -68,24 +66,21 @@ function PlanList({ plan, onOpenSkill }: { plan: Plan; onOpenSkill: (id: string)
 }
 
 export default function Today({ data, progress, settings, active, onOpenSkill, onOpenDrill, onStart }: TodayProps) {
-  const choice = useTodayChoice();
-  const date = choice.date;
-  const minutes = choice.minutes ?? settings.minutes;
-
+  const date = dateKey();
   const input = {
     schedule: settings.schedule,
-    minutes,
-    energy: choice.energy,
     climbDaySession: settings.climbDaySession,
     barOnClimbDays: settings.barOnClimbDays,
     goals: data.goals,
     progress,
     logs: data.logs,
   };
-  const plan = buildPlan({ ...input, date, day: choice.day });
-  const tomorrow = buildPlan({ ...input, date: addDays(date, 1), energy: 'normal', minutes: settings.minutes });
+  const plan = buildPlan({ ...input, date });
+  const tomorrow = buildPlan({ ...input, date: addDays(date, 1) });
 
   const doneToday = data.logs.filter((l) => l.date === date);
+  // Once today's workout is saved, show what you did instead of planning another session.
+  const done = doneToday.length > 0 && !active;
   const logged = new Set(data.logs.map((l) => l.date));
   const monday = addDays(date, -((weekday(date) + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
@@ -97,11 +92,12 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
       <section className="hero">
         <p className="muted small hero-date">{formatLongDay(date)}</p>
         <h1>{plan.title}</h1>
-        {plan.notes.map((n) => (
-          <p key={n} className="muted">
-            {n}
-          </p>
-        ))}
+        {!done &&
+          plan.notes.map((n) => (
+            <p key={n} className="muted">
+              {n}
+            </p>
+          ))}
       </section>
 
       {!settings.setupDone && (
@@ -118,75 +114,60 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
         </section>
       )}
 
-      <section className="card today-options">
-        <div className="option">
-          <span>Today</span>
-          <div className="segmented">
-            {DAY_TYPES.map((d) => (
-              <button
-                key={d.value}
-                className={plan.day === d.value ? 'active' : ''}
-                onClick={() => updateTodayChoice({ day: d.value === settings.schedule[weekday(date)] ? undefined : d.value })}
-              >
-                <Icon name={d.icon} size={15} /> {d.label}
+      {done ? (
+        <section className="card">
+          <div className="section-head">
+            <h2>Today's workout</h2>
+            <span className="chip chip-good">
+              <Icon name="check" size={14} /> Done
+            </span>
+          </div>
+          <ul className="log-list">
+            {doneToday
+              .flatMap((l) => l.exercises)
+              .map((e, i) => {
+                const skill = findSkill(e.skillId);
+                if (!skill) return null;
+                return (
+                  <li key={i}>
+                    <button className="link-btn" onClick={() => onOpenSkill(skill.id)}>
+                      {skill.name}
+                    </button>
+                    <span className="muted small">
+                      {e.values.join(' · ')} {unit(skill)}
+                      {skill.perSide ? '/side' : ''}
+                    </span>
+                  </li>
+                );
+              })}
+          </ul>
+          <p className="muted small done-note">
+            Nice work. Rest up; tomorrow’s plan is below. <a href="#/history">See history</a>
+          </p>
+        </section>
+      ) : (
+        <section className="card">
+          <div className="section-head">
+            <h2>Today's workout</h2>
+            {plan.items.length > 0 && <span className="muted small">about {plan.minutes} min</span>}
+          </div>
+          <DrillDetails title="Warm-up" noun="drills" drills={plan.warmup} onOpenDrill={onOpenDrill} />
+          {plan.items.length ? (
+            <PlanList plan={plan} onOpenSkill={onOpenSkill} />
+          ) : (
+            !plan.cooldown.length && <p className="muted">Nothing planned. Enjoy the day.</p>
+          )}
+          <DrillDetails title="Shoulder care" noun="drills" drills={plan.finisher} onOpenDrill={onOpenDrill} />
+          <DrillDetails title="Cool-down" noun="stretches" drills={plan.cooldown} open={!plan.items.length} onOpenDrill={onOpenDrill} />
+          {(plan.items.length > 0 || active) && (
+            <div className="card-actions">
+              <button className="btn btn-primary btn-large" onClick={() => onStart(plan)}>
+                <Icon name="play" size={18} /> {active ? 'Resume workout' : 'Start workout'}
               </button>
-            ))}
-          </div>
-        </div>
-        <div className="option">
-          <span>Time</span>
-          <div className="segmented">
-            {MINUTES.map((m) => (
-              <button key={m} className={minutes === m ? 'active' : ''} onClick={() => updateTodayChoice({ minutes: m === settings.minutes ? undefined : m })}>
-                {m}′
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="option">
-          <span>Energy</span>
-          <div className="segmented">
-            <button className={choice.energy === 'normal' ? 'active' : ''} onClick={() => updateTodayChoice({ energy: 'normal' })}>
-              Normal
-            </button>
-            <button className={choice.energy === 'low' ? 'active' : ''} onClick={() => updateTodayChoice({ energy: 'low' })}>
-              Tired
-            </button>
-          </div>
-        </div>
-      </section>
-
-      {doneToday.length > 0 && (
-        <section className="card done-card">
-          <Icon name="check" />
-          <span>
-            Done for today: {doneToday.reduce((n, l) => n + l.exercises.length, 0)} exercises logged.{' '}
-            <a href="#/history">See history</a>
-          </span>
+            </div>
+          )}
         </section>
       )}
-
-      <section className="card">
-        <div className="section-head">
-          <h2>Today's workout</h2>
-          {plan.items.length > 0 && <span className="muted small">about {plan.minutes} min</span>}
-        </div>
-        <DrillDetails title="Warm-up" noun="drills" drills={plan.warmup} onOpenDrill={onOpenDrill} />
-        {plan.items.length ? (
-          <PlanList plan={plan} onOpenSkill={onOpenSkill} />
-        ) : (
-          !plan.cooldown.length && <p className="muted">Nothing planned. Enjoy the day.</p>
-        )}
-        <DrillDetails title="Shoulder care" noun="drills" drills={plan.finisher} onOpenDrill={onOpenDrill} />
-        <DrillDetails title="Cool-down" noun="stretches" drills={plan.cooldown} open={!plan.items.length} onOpenDrill={onOpenDrill} />
-        {(plan.items.length > 0 || active) && (
-          <div className="card-actions">
-            <button className="btn btn-primary btn-large" onClick={() => onStart(plan)}>
-              <Icon name="play" size={18} /> {active ? 'Resume workout' : doneToday.length ? 'Start another session' : 'Start workout'}
-            </button>
-          </div>
-        )}
-      </section>
 
       <section className="card">
         <h2>This week</h2>

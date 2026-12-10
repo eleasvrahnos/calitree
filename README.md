@@ -24,7 +24,8 @@ Everything is bodyweight. The only equipment is a pull-up bar, plus household th
   sessions in a row** and the skill is mastered, which unlocks what comes after it.
 - **Starting point:** tick what you can already do (everything it builds on is ticked too), set your week and pick goals.
   You can also mark any skill in the tree with **I can already do this**.
-- **A workout every day** that adapts to your progress, your week and yesterday's training. See below.
+- **A workout every day** that adapts to your progress, your week and yesterday's training. See below. Once you've saved
+  today's workout, the home screen shows what you did instead of planning another session.
 - **Goals:** pick skills to work toward, including the splits. Every step on the way to them gets priority (in the
   session and in the cool-down), and the home screen shows how far along each path you are.
 - **Workout screen:** steppers pre-filled with your targets, a tick per set that starts the **rest timer**, a
@@ -38,12 +39,13 @@ Everything is bodyweight. The only equipment is a pull-up bar, plus household th
 
 ## How today's workout is built
 
-You set each weekday as **Train**, **Climb** or **Rest** (and can change just today on the home screen, along with the
-session length and a **Tired** option that drops a set and shortens the session).
+You set each weekday as **Train**, **Climb** or **Rest** in Settings, and the session length follows from the day: about
+45 minutes on training days, 40 the day before climbing, 25 after climbing and 20 on rest days. That's enough to progress
+without wearing you out for the wall.
 
 - **Training days:** a warm-up matched to what's coming, one exercise from each branch that's allowed today, at least one
-  stretch from the tree (two sets in sessions under 30 minutes), shoulder care, then a cool-down. Exercises are ordered
-  so skill work and hard holds come first, while you're fresh.
+  stretch from the tree, shoulder care, then a cool-down. Exercises are ordered so skill work and hard holds come first,
+  while you're fresh.
 - **Climbing days:** a short session for *after* you climb: pushing to balance the pulling, stretching, shoulder care and
   a cool-down. No pulling or grip. If your harder pushing needs its rest day, it's easy push-ups instead. You can turn the
   session off (you still get the cool-down stretches), or add two sets of one bar skill (like the front lever) in Settings.
@@ -68,7 +70,7 @@ Within the allowed branches it picks, in order of priority:
 4. more basic skills before harder ones.
 
 Pushing gets a little extra priority when you climb. When everything unlocked in a branch is mastered, you get 2 easy
-sets of your hardest skill there to keep it fresh. The plan fits the session length you chose: each exercise's time is
+sets of your hardest skill there to keep it fresh. The plan fits the day's session length: each exercise's time is
 estimated from its sets, work and rest.
 
 ### How targets change

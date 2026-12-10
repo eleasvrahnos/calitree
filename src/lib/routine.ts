@@ -3,7 +3,6 @@ import { findDrill } from './drills';
 import type { DayType, Progress, WorkoutLog } from './progress';
 import { BRANCHES, type BranchId, type Skill, type Stress, SKILLS, ancestorsOf, findSkill, getBranch, getSkill } from './skills';
 
-export type Energy = 'normal' | 'low';
 export type Role = 'skill' | 'strength' | 'maintenance' | 'mobility';
 
 export interface PlanItem {
@@ -44,10 +43,6 @@ export interface RoutineInput {
   date: string;
   /** Seven entries, Sunday first. */
   schedule: DayType[];
-  /** Overrides the schedule for this date. */
-  day?: DayType;
-  minutes: number;
-  energy: Energy;
   climbDaySession: boolean;
   barOnClimbDays: boolean;
   goals: string[];
@@ -67,9 +62,23 @@ const WARMUP_SECONDS = 300;
 const SHORT_WARMUP_SECONDS = 180;
 /** Time set aside for the cool-down before exercises are picked. */
 const COOLDOWN_RESERVE = 240;
-const SHORT_COOLDOWN_RESERVE = 150;
 const COOLDOWN_HOLD = 30;
 const FINISHER_SECONDS = 240;
+
+/**
+ * Session length in minutes: long enough to progress, short enough to recover. Lighter the day before climbing so you
+ * climb fresh, short after climbing, and easy on rest days.
+ */
+export const SESSION_MINUTES = { train: 45, preClimb: 40, climb: 25, rest: 20 };
+
+/** The session lengths in words, for the schedule screens. */
+export const SESSION_LENGTHS = `Sessions are about ${SESSION_MINUTES.train} minutes on training days, ${SESSION_MINUTES.preClimb} the day before climbing, ${SESSION_MINUTES.climb} after climbing and ${SESSION_MINUTES.rest} on rest days.`;
+
+export function sessionMinutes(schedule: DayType[], date: string): number {
+  const day = dayTypeOn(schedule, date);
+  if (day === 'train') return isPreClimb(schedule, date) ? SESSION_MINUTES.preClimb : SESSION_MINUTES.train;
+  return SESSION_MINUTES[day];
+}
 
 export function dayTypeOn(schedule: DayType[], date: string): DayType {
   return schedule[weekday(date)] ?? 'train';
@@ -128,6 +137,7 @@ interface Candidate {
 
 interface Context {
   input: RoutineInput;
+  minutes: number;
   blocked: Set<Stress>;
   /** Goal each skill leads to (only for goals not yet mastered). */
   goalFor: Map<string, string>;
@@ -168,11 +178,6 @@ function roleOf(skill: Skill): Role {
   return 'strength';
 }
 
-function setsFor(skill: Skill, ctx: Context): number {
-  const sets = skill.standard.sets;
-  return ctx.input.energy === 'low' && skill.branch !== 'mobility' ? Math.max(2, sets - 1) : sets;
-}
-
 function rankBranch(branch: BranchId, ctx: Context, blocked = ctx.blocked): Skill[] {
   const { progress } = ctx.input;
   return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'unlocked' && !isBlocked(s, blocked)).sort(
@@ -204,7 +209,7 @@ function candidate(skill: Skill, ctx: Context, extra = 0): Candidate {
     skillScore(skill, ctx) +
     (role === 'skill' ? 1 : 0) +
     extra;
-  return { skill, role, score, sets: setsFor(skill, ctx), target: st.target };
+  return { skill, role, score, sets: skill.standard.sets, target: st.target };
 }
 
 function maintenanceCandidate(skill: Skill, note?: string): Candidate {
@@ -263,10 +268,10 @@ function drill(id: string, dose: string): Drill {
   return { name: info.name, dose, drillId: id };
 }
 
-function warmupFor(items: PlanItem[], short: boolean): Drill[] {
+function warmupFor(items: PlanItem[]): Drill[] {
   const skills = items.map((i) => getSkill(i.skillId));
   const has = (s: Stress) => skills.some((k) => k.stress.includes(s));
-  const drills: Drill[] = [drill('jog', short ? '30 s' : '1 min'), drill('arm-circles', '10 each way'), drill('cat-cow', '8 slow reps')];
+  const drills: Drill[] = [drill('jog', '1 min'), drill('arm-circles', '10 each way'), drill('cat-cow', '8 slow reps')];
   if (has('wrist') || has('push')) drills.push(drill('wrist-prep', '10 each'));
   if (has('push') || has('pull')) drills.push(drill('scap-push-up', '10'));
   if (skills.some((k) => k.bar)) drills.push(drill('hang-prep', '20 s + 5 reps'));
@@ -360,7 +365,7 @@ function finish(ctx: Context, base: Pick<Plan, 'title' | 'notes'>, chosen: Candi
     (warmup.length ? (extras.warmupSeconds ?? 0) : 0) +
     (finisher.length ? FINISHER_SECONDS : 0) +
     cool.seconds;
-  const day = input.day ?? dayTypeOn(input.schedule, input.date);
+  const day = dayTypeOn(input.schedule, input.date);
   return {
     date: input.date,
     day,
@@ -381,7 +386,7 @@ function climbDayPlan(ctx: Context): Plan {
     return finish(ctx, { title: 'Climbing day', notes: ['Enjoy your climb, then do the cool-down stretches below.'] }, [], { cooldown });
   }
   const notes = ['Do this after you climb: pushing to balance the pulling, then stretching. No pulling or grip work.'];
-  let remaining = Math.min(input.minutes, 25) * 60 - FINISHER_SECONDS - COOLDOWN_RESERVE;
+  let remaining = ctx.minutes * 60 - FINISHER_SECONDS - COOLDOWN_RESERVE;
   const chosen: Candidate[] = [];
   const add = (c: Candidate | undefined, force = false) => {
     if (!c || chosen.some((x) => x.skill.id === c.skill.id)) return;
@@ -416,10 +421,9 @@ function climbDayPlan(ctx: Context): Plan {
 }
 
 function restDayPlan(ctx: Context): Plan {
-  const { input } = ctx;
-  let remaining = Math.min(input.minutes, 30) * 60 - SHORT_WARMUP_SECONDS;
+  let remaining = ctx.minutes * 60 - SHORT_WARMUP_SECONDS;
   const chosen: Candidate[] = [];
-  const handstand = input.energy === 'normal' ? rankBranch('balance', ctx).find((s) => roleOf(s) === 'skill') : undefined;
+  const handstand = rankBranch('balance', ctx).find((s) => roleOf(s) === 'skill');
   if (handstand) {
     const c = candidate(handstand, ctx);
     chosen.push(c);
@@ -449,19 +453,12 @@ function trainDayPlan(ctx: Context): Plan {
     notes.push(`You trained ${names} yesterday, so ${yesterday.length > 1 ? 'they rest' : 'it rests'} today.`);
   }
 
-  const short = input.minutes < 30;
-  const warmupSeconds = short ? SHORT_WARMUP_SECONDS : WARMUP_SECONDS;
-  const finisher = input.minutes >= 30 ? PREHAB : [];
-  let remaining =
-    input.minutes * 60 * (input.energy === 'low' ? 0.75 : 1) -
-    warmupSeconds -
-    (finisher.length ? FINISHER_SECONDS : 0) -
-    (short ? SHORT_COOLDOWN_RESERVE : COOLDOWN_RESERVE);
+  let remaining = ctx.minutes * 60 - WARMUP_SECONDS - FINISHER_SECONDS - COOLDOWN_RESERVE;
 
   const chosen: Candidate[] = [];
   const mobility = mobilityCandidates(ctx);
-  // Every session includes at least one stretch from the tree; short sessions do two sets of it.
-  const stretch = mobility[0] && (short ? { ...mobility[0], sets: Math.min(2, mobility[0].sets) } : mobility[0]);
+  // Every session includes at least one stretch from the tree.
+  const stretch = mobility[0];
   if (stretch) remaining -= itemSeconds(stretch);
 
   const firsts: Candidate[] = [];
@@ -490,30 +487,29 @@ function trainDayPlan(ctx: Context): Plan {
 
   if (stretch) {
     chosen.push(stretch);
-    for (const m of short ? [] : mobility.slice(1)) {
+    for (const m of mobility.slice(1)) {
       if (itemSeconds(m) > remaining) break;
       chosen.push(m);
       remaining -= itemSeconds(m);
     }
   }
 
-  const title = input.energy === 'low' ? 'Easy training day' : 'Training day';
-  return finish(ctx, { title, notes }, chosen, {
-    warmup: warmupFor(toItems(chosen, ctx), short),
-    warmupSeconds,
-    finisher,
-    cooldown: { climbed: false, max: short ? 3 : 4 },
+  return finish(ctx, { title: 'Training day', notes }, chosen, {
+    warmup: warmupFor(toItems(chosen, ctx)),
+    warmupSeconds: WARMUP_SECONDS,
+    finisher: PREHAB,
+    cooldown: { climbed: false, max: 4 },
   });
 }
 
 export function buildPlan(input: RoutineInput): Plan {
-  const day = input.day ?? dayTypeOn(input.schedule, input.date);
+  const day = dayTypeOn(input.schedule, input.date);
   const blocked = new Set<Stress>(RECOVERING.filter((s) => stressesOn(input.logs, addDays(input.date, -1)).has(s)));
   if (noPullOn(input.schedule, input.date, day)) {
     blocked.add('pull');
     blocked.add('grip');
   }
-  const ctx: Context = { input, blocked, goalFor: goalMap(input.goals, input.progress) };
+  const ctx: Context = { input, minutes: sessionMinutes(input.schedule, input.date), blocked, goalFor: goalMap(input.goals, input.progress) };
   if (day === 'climb') return climbDayPlan(ctx);
   if (day === 'rest') return restDayPlan(ctx);
   return trainDayPlan(ctx);

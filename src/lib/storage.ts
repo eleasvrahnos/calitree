@@ -1,8 +1,6 @@
 import { createStore, get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
-import { dateKey } from './dates';
 import type { DayType, ManualMastery, WorkoutLog } from './progress';
-import type { Energy } from './routine';
 import type { BranchId } from './skills';
 import type { ActiveWorkout } from './workout';
 
@@ -12,7 +10,6 @@ export interface Settings {
   theme: Theme;
   /** Seven entries, Sunday first. */
   schedule: DayType[];
-  minutes: number;
   climbDaySession: boolean;
   barOnClimbDays: boolean;
   autoRest: boolean;
@@ -24,7 +21,6 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   schedule: ['rest', 'train', 'climb', 'train', 'climb', 'train', 'train'],
-  minutes: 45,
   climbDaySession: true,
   barOnClimbDays: false,
   autoRest: true,
@@ -65,28 +61,6 @@ export const getSettings = settingsStore.get;
 export const useSettings = settingsStore.use;
 export function updateSettings(patch: Partial<Settings>) {
   settingsStore.set({ ...settingsStore.get(), ...patch });
-}
-
-/** Choices for today only (day type, energy, length). They reset the next day. */
-export interface TodayChoice {
-  date: string;
-  day?: DayType;
-  energy: Energy;
-  minutes?: number;
-}
-
-const todayStore = localStore<TodayChoice | null>('ct.today', null);
-
-export function useTodayChoice(): TodayChoice {
-  const stored = todayStore.use();
-  const today = dateKey();
-  return stored?.date === today ? stored : { date: today, energy: 'normal' };
-}
-
-export function updateTodayChoice(patch: Partial<Omit<TodayChoice, 'date'>>) {
-  const today = dateKey();
-  const stored = todayStore.get();
-  todayStore.set({ ...(stored?.date === today ? stored : { energy: 'normal' as Energy }), ...patch, date: today });
 }
 
 const activeStore = localStore<ActiveWorkout | null>('ct.active', null);

@@ -545,13 +545,8 @@ main {
 
 /* ---------- Today ---------- */
 
-.today-options {
-  padding-top: 6px;
-  padding-bottom: 6px;
-}
-
-.today-options .option {
-  padding: 6px 0;
+.done-note {
+  margin: 10px 0 0;
 }
 
 .plan-list {
@@ -631,14 +626,6 @@ main {
   .card-actions .btn {
     width: 100%;
   }
-}
-
-.done-card {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--good);
-  border-color: color-mix(in srgb, var(--good) 45%, var(--border));
 }
 
 .week-strip {

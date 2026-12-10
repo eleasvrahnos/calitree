@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DayType, WorkoutLog } from './progress';
 import { computeProgress, markMastered } from './progress';
-import { type RoutineInput, buildPlan, pullDaysPerWeek } from './routine';
+import { type RoutineInput, buildPlan, pullDaysPerWeek, sessionMinutes } from './routine';
 import { ancestorsOf, findSkill, getSkill } from './skills';
 import { findDrill } from './drills';
 
@@ -24,8 +24,6 @@ function plan(date: string, extra: Partial<RoutineInput> = {}) {
   return buildPlan({
     date,
     schedule: SCHEDULE,
-    minutes: 45,
-    energy: 'normal',
     climbDaySession: true,
     barOnClimbDays: false,
     goals: [],
@@ -98,11 +96,10 @@ describe('buildPlan', () => {
     for (const s of skills(sat)) expect(s.stress.filter((x) => trained.has(x)), s.id).toEqual([]);
   });
 
-  it('fits more work into a longer session', () => {
-    const short = plan(SAT, { minutes: 20 });
-    const long = plan(SAT, { minutes: 60 });
-    expect(long.items.length).toBeGreaterThan(short.items.length);
-    expect(long.minutes).toBeLessThanOrEqual(65);
+  it('keeps each day close to its session length, lighter before climbing', () => {
+    const week = [MON, TUE, '2026-03-04', '2026-03-05', FRI, SAT, SUN];
+    for (const d of week) expect(plan(d).minutes, d).toBeLessThanOrEqual(sessionMinutes(SCHEDULE, d) + 5);
+    expect(sessionMinutes(SCHEDULE, MON)).toBeLessThan(sessionMinutes(SCHEDULE, FRI));
   });
 
   it('keeps rest days to mobility and handstand practice', () => {
@@ -111,13 +108,14 @@ describe('buildPlan', () => {
     for (const s of skills(p)) expect(s.stress.every((x) => x === 'wrist'), s.id).toBe(true);
   });
 
-  it('stretches in every training session, even a 20-minute one, and ends with a cool-down', () => {
-    const p = plan(SAT, { minutes: 20 });
-    expect(skills(p).some((s) => s.branch === 'mobility')).toBe(true);
-    expect(p.cooldown.length).toBeGreaterThan(0);
-    expect(p.cooldown.length).toBeLessThanOrEqual(3);
-    const used = new Set(p.items.map((i) => i.skillId));
-    for (const d of p.cooldown) if (d.skillId) expect(used.has(d.skillId), d.skillId).toBe(false);
+  it('stretches in every training session and ends with a cool-down it does not repeat', () => {
+    for (const d of [MON, FRI, SAT]) {
+      const p = plan(d);
+      expect(skills(p).some((s) => s.branch === 'mobility'), d).toBe(true);
+      expect(p.cooldown.length, d).toBeGreaterThan(0);
+      const used = new Set(p.items.map((i) => i.skillId));
+      for (const c of p.cooldown) if (c.skillId) expect(used.has(c.skillId), c.skillId).toBe(false);
+    }
   });
 
   it('gives a cool-down after climbing even without the after-climbing session', () => {
@@ -127,7 +125,7 @@ describe('buildPlan', () => {
   });
 
   it('explains every warm-up, shoulder-care and cool-down drill it plans', () => {
-    const plans = [MON, TUE, FRI, SAT, SUN].flatMap((d) => [plan(d), plan(d, { minutes: 20 }), plan(d, { climbDaySession: false })]);
+    const plans = [MON, TUE, FRI, SAT, SUN].flatMap((d) => [plan(d), plan(d, { climbDaySession: false })]);
     const drills = plans.flatMap((p) => [...p.warmup, ...p.finisher, ...p.cooldown]);
     expect(drills.length).toBeGreaterThan(0);
     for (const d of drills) expect(d.skillId ? findSkill(d.skillId) : findDrill(d.drillId ?? ''), d.name).toBeDefined();

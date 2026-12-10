@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { dateKey } from '../lib/dates';
+import { SESSION_LENGTHS } from '../lib/routine';
 import { type Theme, makeBackup, resetData, restoreBackup, updateSettings, useSettings } from '../lib/storage';
 import Dialog from './Dialog';
 import Icon from './Icon';
@@ -10,8 +11,6 @@ const THEMES: { value: Theme; label: string }[] = [
   { value: 'dark', label: 'Dark' },
   { value: 'light', label: 'Light' },
 ];
-
-const MINUTES = [20, 30, 45, 60];
 
 function Toggle({ label, checked, onChange, help }: { label: string; checked: boolean; onChange: (v: boolean) => void; help?: string }) {
   return (
@@ -61,16 +60,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
       <section className="settings-section">
         <h3>Your week</h3>
         <ScheduleEditor schedule={s.schedule} onChange={(schedule) => updateSettings({ schedule })} />
-        <div className="option">
-          <span>Session length</span>
-          <div className="segmented">
-            {MINUTES.map((m) => (
-              <button key={m} className={s.minutes === m ? 'active' : ''} onClick={() => updateSettings({ minutes: m })}>
-                {m} min
-              </button>
-            ))}
-          </div>
-        </div>
+        <p className="muted small">{SESSION_LENGTHS}</p>
       </section>
 
       <section className="settings-section">

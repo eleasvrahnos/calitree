@@ -1,6 +1,7 @@
 import { type CSSProperties, useMemo, useState } from 'react';
 import { dateKey } from '../lib/dates';
 import { computeProgress, markMastered, unmarkMastered } from '../lib/progress';
+import { SESSION_LENGTHS } from '../lib/routine';
 import { type Settings, type UserData, setGoals, setManual, updateSettings } from '../lib/storage';
 import { BRANCHES, SKILLS } from '../lib/skills';
 import Icon from './Icon';
@@ -11,11 +12,8 @@ interface SetupProps {
   settings: Settings;
 }
 
-const MINUTES = [20, 30, 45, 60];
-
 export default function Setup({ data, settings }: SetupProps) {
   const [schedule, setSchedule] = useState(settings.schedule);
-  const [minutes, setMinutes] = useState(settings.minutes);
   const [manual, setManualDraft] = useState(data.manual);
   const [goals, setGoalsDraft] = useState(data.goals);
   const draft = useMemo(() => computeProgress(data.logs, manual), [data.logs, manual]);
@@ -27,7 +25,7 @@ export default function Setup({ data, settings }: SetupProps) {
   const toggleGoal = (id: string) => setGoalsDraft(goals.includes(id) ? goals.filter((g) => g !== id) : [...goals, id]);
 
   const save = async () => {
-    updateSettings({ schedule, minutes, setupDone: true });
+    updateSettings({ schedule, setupDone: true });
     await setManual(manual);
     await setGoals(goals);
     location.hash = '#/';
@@ -47,16 +45,7 @@ export default function Setup({ data, settings }: SetupProps) {
           pulling and grip so you climb fresh.
         </p>
         <ScheduleEditor schedule={schedule} onChange={setSchedule} />
-        <div className="option">
-          <span>Session length</span>
-          <div className="segmented">
-            {MINUTES.map((m) => (
-              <button key={m} className={minutes === m ? 'active' : ''} onClick={() => setMinutes(m)}>
-                {m} min
-              </button>
-            ))}
-          </div>
-        </div>
+        <p className="muted small">{SESSION_LENGTHS}</p>
       </section>
 
       <section className="card">
