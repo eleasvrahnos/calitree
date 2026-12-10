@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { WEEKDAYS, WEEKDAYS_SHORT, addDays, formatLongDay, weekday } from '../lib/dates';
 import { type DayType, type Progress, goalProgress } from '../lib/progress';
-import { type Plan, buildPlan, noPullOn, pullDaysPerWeek } from '../lib/routine';
+import { type Drill, type Plan, buildPlan, noPullOn, pullDaysPerWeek } from '../lib/routine';
 import { type Settings, type UserData, updateTodayChoice, useTodayChoice } from '../lib/storage';
 import { ancestorsOf, formatSets, getBranch, getSkill } from '../lib/skills';
 import type { ActiveWorkout } from '../lib/workout';
@@ -23,6 +23,32 @@ const DAY_TYPES: { value: DayType; label: string; icon: IconName }[] = [
 ];
 
 const MINUTES = [20, 30, 45, 60];
+
+function DrillDetails(props: { title: string; noun: string; drills: Drill[]; open?: boolean; onOpenSkill: (id: string) => void }) {
+  const { title, noun, drills, open, onOpenSkill } = props;
+  if (!drills.length) return null;
+  return (
+    <details className="drills" open={open}>
+      <summary>
+        {title} · {drills.length} {noun}
+      </summary>
+      <ul>
+        {drills.map((d) => (
+          <li key={d.name}>
+            {d.skillId ? (
+              <button className="link-btn" onClick={() => onOpenSkill(d.skillId!)}>
+                {d.name}
+              </button>
+            ) : (
+              d.name
+            )}{' '}
+            <span className="muted">{d.dose}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
 
 function PlanList({ plan, onOpenSkill }: { plan: Plan; onOpenSkill: (id: string) => void }) {
   return (
@@ -148,31 +174,14 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
           <h2>Today's workout</h2>
           {plan.items.length > 0 && <span className="muted small">about {plan.minutes} min</span>}
         </div>
-        {plan.warmup.length > 0 && (
-          <details className="drills">
-            <summary>Warm-up · {plan.warmup.length} drills</summary>
-            <ul>
-              {plan.warmup.map((d) => (
-                <li key={d.name}>
-                  {d.name} <span className="muted">{d.dose}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
+        <DrillDetails title="Warm-up" noun="drills" drills={plan.warmup} onOpenSkill={onOpenSkill} />
+        {plan.items.length ? (
+          <PlanList plan={plan} onOpenSkill={onOpenSkill} />
+        ) : (
+          !plan.cooldown.length && <p className="muted">Nothing planned. Enjoy the day.</p>
         )}
-        {plan.items.length ? <PlanList plan={plan} onOpenSkill={onOpenSkill} /> : <p className="muted">Nothing planned. Enjoy the day.</p>}
-        {plan.finisher.length > 0 && (
-          <details className="drills">
-            <summary>Shoulder care · {plan.finisher.length} drills</summary>
-            <ul>
-              {plan.finisher.map((d) => (
-                <li key={d.name}>
-                  {d.name} <span className="muted">{d.dose}</span>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        <DrillDetails title="Shoulder care" noun="drills" drills={plan.finisher} onOpenSkill={onOpenSkill} />
+        <DrillDetails title="Cool-down" noun="stretches" drills={plan.cooldown} open={!plan.items.length} onOpenSkill={onOpenSkill} />
         {(plan.items.length > 0 || active) && (
           <div className="card-actions">
             <button className="btn btn-primary btn-large" onClick={() => onStart(plan)}>

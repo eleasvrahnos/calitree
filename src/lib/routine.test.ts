@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DayType, WorkoutLog } from './progress';
 import { computeProgress, markMastered } from './progress';
 import { type RoutineInput, buildPlan, pullDaysPerWeek } from './routine';
-import { getSkill } from './skills';
+import { ancestorsOf, getSkill } from './skills';
 
 // 2026-03-02 is a Monday. Climbing on Tuesday and Thursday.
 const SCHEDULE: DayType[] = ['rest', 'train', 'climb', 'train', 'climb', 'train', 'train'];
@@ -108,6 +108,30 @@ describe('buildPlan', () => {
     const p = plan(SUN);
     expect(p.title).toBe('Rest day');
     for (const s of skills(p)) expect(s.stress.every((x) => x === 'wrist'), s.id).toBe(true);
+  });
+
+  it('stretches in every training session, even a 20-minute one, and ends with a cool-down', () => {
+    const p = plan(SAT, { minutes: 20 });
+    expect(skills(p).some((s) => s.branch === 'mobility')).toBe(true);
+    expect(p.cooldown.length).toBeGreaterThan(0);
+    expect(p.cooldown.length).toBeLessThanOrEqual(3);
+    const used = new Set(p.items.map((i) => i.skillId));
+    for (const d of p.cooldown) if (d.skillId) expect(used.has(d.skillId), d.skillId).toBe(false);
+  });
+
+  it('gives a cool-down after climbing even without the after-climbing session', () => {
+    const p = plan(TUE, { climbDaySession: false });
+    expect(p.items).toEqual([]);
+    expect(p.cooldown.map((d) => d.skillId)).toContain('forearm-stretch');
+  });
+
+  it('works toward a flexibility goal in the session and the cool-down', () => {
+    const p = plan(MON, { goals: ['front-split'] });
+    const path = ancestorsOf('front-split');
+    const stretch = p.items.find((i) => getSkill(i.skillId).branch === 'mobility')!;
+    expect(path.has(stretch.skillId)).toBe(true);
+    expect(stretch.reason).toBe('On the way to Front split');
+    expect(path.has(p.cooldown[0].skillId!)).toBe(true);
   });
 });
 

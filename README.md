@@ -2,27 +2,31 @@
 
 A personal web app (installable on your phone) for bodyweight training. It has a **skill tree** where fundamentals
 branch into progressions and skills, and a **daily workout** built from where you are in the tree. It's made for a
-climber: it plans around your climbing days and balances all that pulling with pushing, shoulder care and mobility.
+climber: it plans around your climbing days and balances all that pulling with pushing, shoulder care and plenty of
+stretching.
 
 Everything is bodyweight. The only equipment is a pull-up bar, plus household things like a chair, a wall or a towel.
 
 ## Features
 
-- **Skill tree with 83 skills in six branches:** Push, Balance (handstands), Core, Pull (bar), Legs and Mobility.
+- **Skill tree with 96 skills in six branches:** Push, Balance (handstands), Core, Pull (bar), Legs and Mobility.
   Each skill unlocks when you've mastered what it needs, sometimes from another branch (the tuck front lever needs
   pull-ups *and* the hollow body hold). Tap any skill for how to do it, form cues, the standard to master it, your
   history, what it needs and what it unlocks.
+- **Flexibility:** the Mobility branch has 23 stretches in progressions toward the **front split**, **middle split**,
+  pancake and bridge, plus hip rotation (pigeon, 90/90), hip flexors, shoulders, forearms, wrists and ankles. Every
+  training and climbing session includes at least one stretch from the tree and ends with a **cool-down**.
 - **Mastery standards:** every skill has one, like 3 × 15 push-ups or 3 × 15 s tuck front lever. Meet it in **two
   sessions in a row** and the skill is mastered, which unlocks what comes after it.
 - **Starting point:** tick what you can already do (everything it builds on is ticked too), set your week and pick goals.
   You can also mark any skill in the tree with **I can already do this**.
 - **A workout every day** that adapts to your progress, your week and yesterday's training. See below.
-- **Goals:** pick skills to work toward. Every step on the way to them gets priority, and the home screen shows how far
-  along each path you are.
+- **Goals:** pick skills to work toward, including the splits. Every step on the way to them gets priority (in the
+  session and in the cool-down), and the home screen shows how far along each path you are.
 - **Workout screen:** steppers pre-filled with your targets, a tick per set that starts the **rest timer**, a
   full-screen **hold timer** for static skills (3-second lead-in, beeps at your target), Easy/Good/Hard per exercise,
-  **Swap** for an easier or different skill from the same branch, and warm-up and shoulder-care checklists. A workout in
-  progress survives closing the app.
+  **Swap** for an easier or different skill from the same branch, and warm-up, shoulder-care and cool-down checklists.
+  A workout in progress survives closing the app.
 - **Results** after each workout: next targets, skills that met the standard, and anything newly mastered or unlocked.
 - **History:** every workout, with delete. Targets and mastery are recalculated from your history, so deleting a
   workout undoes its effect.
@@ -33,15 +37,25 @@ Everything is bodyweight. The only equipment is a pull-up bar, plus household th
 You set each weekday as **Train**, **Climb** or **Rest** (and can change just today on the home screen, along with the
 session length and a **Tired** option that drops a set and shortens the session).
 
-- **Training days:** a warm-up matched to what's coming, one exercise from each branch that's allowed today, then
-  mobility and shoulder care. Exercises are ordered so skill work and hard holds come first, while you're fresh.
-- **Climbing days:** a short session for *after* you climb: pushing to balance the pulling, mobility and shoulder care.
-  No pulling or grip. If your harder pushing needs its rest day, it's easy push-ups instead. You can turn the session off,
-  or add two sets of one bar skill (like the front lever) in Settings.
+- **Training days:** a warm-up matched to what's coming, one exercise from each branch that's allowed today, at least one
+  stretch from the tree (two sets in sessions under 30 minutes), shoulder care, then a cool-down. Exercises are ordered
+  so skill work and hard holds come first, while you're fresh.
+- **Climbing days:** a short session for *after* you climb: pushing to balance the pulling, stretching, shoulder care and
+  a cool-down. No pulling or grip. If your harder pushing needs its rest day, it's easy push-ups instead. You can turn the
+  session off (you still get the cool-down stretches), or add two sets of one bar skill (like the front lever) in Settings.
 - **The day before a climbing day:** no pulling or grip work, so you climb fresh.
-- **Rest days:** easy mobility and a little handstand practice.
+- **Rest days:** a stretching session and a little handstand practice.
 - **Recovery:** pushing, pulling, core and legs each get a day off after a hard session. Handstand balance work and
-  mobility can be done every day. Easy maintenance sets don't count.
+  stretching can be done every day. Easy maintenance sets don't count.
+
+### The cool-down
+
+3–4 relaxed stretches of 30 s (per side) at the end of every training and climbing session, about 3–5 minutes. They're
+picked for what you just did: forearms, lats and chest after climbing or pulling, chest and wrists after pushing, hip
+flexors, hamstrings and ankles after legs, plus hip rotation for climbers. Areas on the way to a flexibility goal come
+first. Each area uses the hardest stretch you've unlocked in the tree (or a simple one like the doorway chest stretch),
+never one you already did in the session. Cool-down stretches aren't logged; the stretches in the main session are, and
+those are the ones that progress and unlock new stretches.
 
 Within the allowed branches it picks, in order of priority:
 1. steps on the way to your goals;

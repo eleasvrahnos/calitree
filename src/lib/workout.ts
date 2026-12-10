@@ -25,7 +25,9 @@ export interface ActiveWorkout {
   startedAt: number;
   warmup: Drill[];
   finisher: Drill[];
-  /** Names of warm-up and finisher drills you ticked off. */
+  /** Missing in workouts started before the cool-down existed. */
+  cooldown?: Drill[];
+  /** Ticked warm-up, finisher and cool-down drills, as `section:name`. */
   drillsDone: string[];
   exercises: ActiveExercise[];
 }
@@ -39,6 +41,7 @@ export function startWorkout(plan: Plan, now = Date.now()): ActiveWorkout {
     startedAt: now,
     warmup: plan.warmup,
     finisher: plan.finisher,
+    cooldown: plan.cooldown,
     drillsDone: [],
     exercises: plan.items.map((i) => ({
       skillId: i.skillId,

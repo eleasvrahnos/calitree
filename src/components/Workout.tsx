@@ -36,21 +36,41 @@ const FELT: { value: Felt; label: string }[] = [
   { value: 'hard', label: 'Hard' },
 ];
 
-function DrillList({ title, drills, done, onToggle }: { title: string; drills: Drill[]; done: string[]; onToggle: (name: string) => void }) {
+interface DrillListProps {
+  title: string;
+  section: string;
+  drills: Drill[];
+  done: string[];
+  onToggle: (key: string) => void;
+  onOpenSkill: (id: string) => void;
+  note?: string;
+}
+
+function DrillList({ title, section, drills, done, onToggle, onOpenSkill, note }: DrillListProps) {
   if (!drills.length) return null;
   return (
     <section className="card drill-card">
       <h2>{title}</h2>
+      {note && <p className="muted small">{note}</p>}
       <ul className="drill-list">
-        {drills.map((d) => (
-          <li key={d.name}>
-            <label>
-              <input type="checkbox" checked={done.includes(d.name)} onChange={() => onToggle(d.name)} />
-              <span>{d.name}</span>
-              <span className="muted small">{d.dose}</span>
-            </label>
-          </li>
-        ))}
+        {drills.map((d) => {
+          const key = `${section}:${d.name}`;
+          return (
+            <li key={key}>
+              <label>
+                <input type="checkbox" checked={done.includes(key)} onChange={() => onToggle(key)} />
+                {d.skillId ? (
+                  <button type="button" className="link-btn drill-name" onClick={() => onOpenSkill(d.skillId!)}>
+                    {d.name}
+                  </button>
+                ) : (
+                  <span className="drill-name">{d.name}</span>
+                )}
+                <span className="muted small">{d.dose}</span>
+              </label>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -229,8 +249,8 @@ export default function Workout({ workout, progress, settings, onOpenSkill, onFi
     }
   };
 
-  const toggleDrill = (name: string) =>
-    save({ ...workout, drillsDone: workout.drillsDone.includes(name) ? workout.drillsDone.filter((d) => d !== name) : [...workout.drillsDone, name] });
+  const toggleDrill = (key: string) =>
+    save({ ...workout, drillsDone: workout.drillsDone.includes(key) ? workout.drillsDone.filter((d) => d !== key) : [...workout.drillsDone, key] });
 
   const done = setsDone(workout);
   const total = totalSets(workout);
@@ -260,7 +280,7 @@ export default function Workout({ workout, progress, settings, onOpenSkill, onFi
         <div className="bar-fill" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
       </div>
 
-      <DrillList title="Warm-up" drills={workout.warmup} done={workout.drillsDone} onToggle={toggleDrill} />
+      <DrillList title="Warm-up" section="warmup" drills={workout.warmup} done={workout.drillsDone} onToggle={toggleDrill} onOpenSkill={onOpenSkill} />
       {workout.exercises.map((ex, i) => (
         <ExerciseCard
           key={`${i}-${ex.skillId}`}
@@ -278,7 +298,23 @@ export default function Workout({ workout, progress, settings, onOpenSkill, onFi
           onOpenSkill={onOpenSkill}
         />
       ))}
-      <DrillList title="Shoulder care" drills={workout.finisher} done={workout.drillsDone} onToggle={toggleDrill} />
+      <DrillList
+        title="Shoulder care"
+        section="finisher"
+        drills={workout.finisher}
+        done={workout.drillsDone}
+        onToggle={toggleDrill}
+        onOpenSkill={onOpenSkill}
+      />
+      <DrillList
+        title="Cool-down"
+        section="cooldown"
+        note="Relaxed stretches. Breathe slowly and sink a little deeper each breath out; never bounce or force it."
+        drills={workout.cooldown ?? []}
+        done={workout.drillsDone}
+        onToggle={toggleDrill}
+        onOpenSkill={onOpenSkill}
+      />
 
       <div className="start-bar workout-bar">
         {rest && (

@@ -18,6 +18,8 @@ export interface PlanItem {
 export interface Drill {
   name: string;
   dose: string;
+  /** The tree skill this drill is, so it can be opened. */
+  skillId?: string;
 }
 
 export interface Plan {
@@ -29,6 +31,8 @@ export interface Plan {
   warmup: Drill[];
   items: PlanItem[];
   finisher: Drill[];
+  /** Relaxed stretches at the very end. */
+  cooldown: Drill[];
   /** Estimated length in minutes. */
   minutes: number;
 }
@@ -58,6 +62,10 @@ const CLIMBER_PUSH_BONUS = 0.5;
 
 const WARMUP_SECONDS = 300;
 const SHORT_WARMUP_SECONDS = 180;
+/** Time set aside for the cool-down before exercises are picked. */
+const COOLDOWN_RESERVE = 240;
+const SHORT_COOLDOWN_RESERVE = 150;
+const COOLDOWN_HOLD = 30;
 const FINISHER_SECONDS = 240;
 
 export function dayTypeOn(schedule: DayType[], date: string): DayType {
@@ -221,7 +229,7 @@ function reasonFor(c: Candidate, ctx: Context): string {
   if (st.streak > 0) return 'Meet the standard once more to master it';
   if (!st.sessions) return 'Newly unlocked';
   if (c.role === 'skill') return 'Skill practice, best done fresh';
-  if (c.role === 'mobility') return 'Mobility';
+  if (c.role === 'mobility') return 'Stretching';
   return `Next step in ${getBranch(c.skill.branch).name}`;
 }
 
@@ -267,17 +275,85 @@ const PREHAB: Drill[] = [
   { name: 'Forearm extensor stretch', dose: '30 s per arm' },
 ];
 
-function finish(
-  ctx: Context,
-  base: Pick<Plan, 'title' | 'notes'>,
-  chosen: Candidate[],
-  warmup: Drill[],
-  finisher: Drill[],
-  warmupSeconds: number,
-): Plan {
+type Area = 'forearms' | 'wrists' | 'chest' | 'lats' | 'hipFlexors' | 'hamstrings' | 'hips' | 'adductors' | 'calves' | 'abs';
+
+/** Cool-down stretches per body area: tree stretches from hardest to easiest, or a simple stretch outside the tree. */
+const COOLDOWN: Record<Area, { skills: string[]; fallback?: Drill }> = {
+  forearms: { skills: ['forearm-stretch'] },
+  wrists: { skills: ['wrist-stretch', 'forearm-stretch'] },
+  chest: { skills: [], fallback: { name: 'Doorway chest stretch', dose: '30 s per side' } },
+  lats: { skills: ['puppy-stretch'], fallback: { name: 'Child’s pose, arms reaching forward', dose: '30 s' } },
+  hipFlexors: { skills: ['couch-stretch', 'hip-flexor-stretch'] },
+  hamstrings: { skills: ['seated-pike', 'half-split', 'pike-fold'] },
+  hips: { skills: ['pigeon-stretch'] },
+  adductors: { skills: ['frog-stretch'], fallback: { name: 'Butterfly stretch', dose: '30 s' } },
+  calves: { skills: ['ankle-stretch'] },
+  abs: { skills: [], fallback: { name: 'Cobra stretch', dose: '30 s' } },
+};
+
+/** Areas to stretch after a session, most important first. */
+function cooldownAreas(items: PlanItem[], climbed: boolean, climber: boolean): Area[] {
+  const skills = items.map((i) => getSkill(i.skillId));
+  const has = (s: Stress) => skills.some((k) => k.stress.includes(s));
+  const areas: Area[] = [];
+  if (climbed) areas.push('forearms', 'lats', 'chest', 'hips');
+  if (has('pull') || has('grip')) areas.push('forearms', 'lats');
+  if (has('push')) areas.push('chest');
+  if (has('wrist')) areas.push('wrists');
+  if (has('legs')) areas.push('hipFlexors', 'hamstrings', 'calves');
+  if (has('core')) areas.push('abs', 'hipFlexors');
+  if (climber) areas.push('hips');
+  areas.push('hipFlexors', 'hamstrings', 'adductors');
+  return areas;
+}
+
+/**
+ * Picks relaxed stretches for the end of a session. Areas on the way to a flexibility goal come first, and each area
+ * uses the hardest stretch you've unlocked that isn't already part of the session.
+ */
+function cooldownFor(ctx: Context, items: PlanItem[], areas: Area[], max: number): { drills: Drill[]; seconds: number } {
+  const { progress } = ctx.input;
+  const used = new Set(items.map((i) => i.skillId));
+  const goalAreas = (Object.keys(COOLDOWN) as Area[]).filter((a) => COOLDOWN[a].skills.some((id) => ctx.goalFor.has(id)));
+  const drills: Drill[] = [];
+  let seconds = 0;
+  for (const area of new Set([...goalAreas, ...areas])) {
+    if (drills.length >= max) break;
+    const { skills, fallback } = COOLDOWN[area];
+    const id = [...skills.filter((s) => ctx.goalFor.has(s)), ...skills].find((s) => progress.status[s] !== 'locked' && !used.has(s));
+    if (id) {
+      const skill = getSkill(id);
+      used.add(id);
+      drills.push({ name: skill.name, dose: `${COOLDOWN_HOLD} s${skill.perSide ? ' per side' : ''}`, skillId: id });
+      seconds += COOLDOWN_HOLD * (skill.perSide ? 2 : 1) + 10;
+    } else if (fallback && !drills.some((d) => d.name === fallback.name)) {
+      drills.push(fallback);
+      seconds += COOLDOWN_HOLD * (fallback.dose.includes('per side') ? 2 : 1) + 10;
+    }
+  }
+  return { drills, seconds };
+}
+
+interface Extras {
+  warmup?: Drill[];
+  warmupSeconds?: number;
+  finisher?: Drill[];
+  cooldown?: { climbed: boolean; max: number };
+}
+
+function finish(ctx: Context, base: Pick<Plan, 'title' | 'notes'>, chosen: Candidate[], extras: Extras = {}): Plan {
   const { input } = ctx;
   const items = toItems(chosen, ctx);
-  const seconds = chosen.reduce((t, c) => t + itemSeconds(c), 0) + (warmup.length ? warmupSeconds : 0) + (finisher.length ? FINISHER_SECONDS : 0);
+  const warmup = extras.warmup ?? [];
+  const finisher = extras.finisher ?? [];
+  const cool = extras.cooldown
+    ? cooldownFor(ctx, items, cooldownAreas(items, extras.cooldown.climbed, input.schedule.includes('climb')), extras.cooldown.max)
+    : { drills: [], seconds: 0 };
+  const seconds =
+    chosen.reduce((t, c) => t + itemSeconds(c), 0) +
+    (warmup.length ? (extras.warmupSeconds ?? 0) : 0) +
+    (finisher.length ? FINISHER_SECONDS : 0) +
+    cool.seconds;
   const day = input.day ?? dayTypeOn(input.schedule, input.date);
   return {
     date: input.date,
@@ -287,17 +363,19 @@ function finish(
     warmup,
     items,
     finisher,
+    cooldown: cool.drills,
     minutes: Math.round(seconds / 60),
   };
 }
 
 function climbDayPlan(ctx: Context): Plan {
   const { input } = ctx;
+  const cooldown = { climbed: true, max: 4 };
   if (!input.climbDaySession) {
-    return finish(ctx, { title: 'Climbing day', notes: ['Enjoy your climb. Turn on the after-climbing session in Settings for a short workout to balance it.'] }, [], [], [], 0);
+    return finish(ctx, { title: 'Climbing day', notes: ['Enjoy your climb, then do the cool-down stretches below.'] }, [], { cooldown });
   }
-  const notes = ['Do this after you climb: pushing to balance the pulling, then mobility. No pulling or grip work.'];
-  let remaining = Math.min(input.minutes, 25) * 60 - FINISHER_SECONDS;
+  const notes = ['Do this after you climb: pushing to balance the pulling, then stretching. No pulling or grip work.'];
+  let remaining = Math.min(input.minutes, 25) * 60 - FINISHER_SECONDS - COOLDOWN_RESERVE;
   const chosen: Candidate[] = [];
   const add = (c: Candidate | undefined, force = false) => {
     if (!c || chosen.some((x) => x.skill.id === c.skill.id)) return;
@@ -321,14 +399,14 @@ function climbDayPlan(ctx: Context): Plan {
     const bar = rankBranch('pull', ctx, blocked).find((s) => s.measure === 'hold') ?? rankBranch('pull', ctx, blocked)[0];
     if (bar) {
       add({ ...candidate(bar, ctx), sets: 2 }, true);
-      notes[0] = 'Do this after you climb: one bar skill while you’re warm, pushing to balance the pulling, then mobility.';
+      notes[0] = 'Do this after you climb: one bar skill while you’re warm, pushing to balance the pulling, then stretching.';
     }
   }
 
   const press = rankBranch('balance', ctx).find((s) => s.stress.includes('push'));
   if (press) add(candidate(press, ctx));
   for (const m of mobilityCandidates(ctx).slice(0, 2)) add(m, chosen.every((c) => c.role !== 'mobility'));
-  return finish(ctx, { title: 'After climbing', notes }, chosen, [], PREHAB, 0);
+  return finish(ctx, { title: 'After climbing', notes }, chosen, { finisher: PREHAB, cooldown });
 }
 
 function restDayPlan(ctx: Context): Plan {
@@ -352,7 +430,10 @@ function restDayPlan(ctx: Context): Plan {
     { name: 'Easy walk or light movement', dose: '2 min' },
     { name: 'Wrist circles and palm rocks', dose: '10 each' },
   ];
-  return finish(ctx, { title: 'Rest day', notes: ['Easy mobility and a little skill practice. Nothing that makes you sore.'] }, chosen, warmup, [], SHORT_WARMUP_SECONDS);
+  return finish(ctx, { title: 'Rest day', notes: ['Easy stretching and a little skill practice. Nothing that makes you sore.'] }, chosen, {
+    warmup,
+    warmupSeconds: SHORT_WARMUP_SECONDS,
+  });
 }
 
 function trainDayPlan(ctx: Context): Plan {
@@ -368,11 +449,17 @@ function trainDayPlan(ctx: Context): Plan {
   const short = input.minutes < 30;
   const warmupSeconds = short ? SHORT_WARMUP_SECONDS : WARMUP_SECONDS;
   const finisher = input.minutes >= 30 ? PREHAB : [];
-  let remaining = input.minutes * 60 * (input.energy === 'low' ? 0.75 : 1) - warmupSeconds - (finisher.length ? FINISHER_SECONDS : 0);
+  let remaining =
+    input.minutes * 60 * (input.energy === 'low' ? 0.75 : 1) -
+    warmupSeconds -
+    (finisher.length ? FINISHER_SECONDS : 0) -
+    (short ? SHORT_COOLDOWN_RESERVE : COOLDOWN_RESERVE);
 
   const chosen: Candidate[] = [];
   const mobility = mobilityCandidates(ctx);
-  if (!short && mobility[0]) remaining -= itemSeconds(mobility[0]);
+  // Every session includes at least one stretch from the tree; short sessions do two sets of it.
+  const stretch = mobility[0] && (short ? { ...mobility[0], sets: Math.min(2, mobility[0].sets) } : mobility[0]);
+  if (stretch) remaining -= itemSeconds(stretch);
 
   const firsts: Candidate[] = [];
   const seconds: Candidate[] = [];
@@ -396,21 +483,24 @@ function trainDayPlan(ctx: Context): Plan {
       remaining -= t;
     }
   }
-  if (!chosen.length) notes.push('Everything you can train needs a rest today, so it’s mobility only.');
+  if (!chosen.length) notes.push('Everything you can train needs a rest today, so it’s stretching only.');
 
-  if (!short && mobility[0]) {
-    chosen.push(mobility[0]);
-    for (const m of mobility.slice(1)) {
+  if (stretch) {
+    chosen.push(stretch);
+    for (const m of short ? [] : mobility.slice(1)) {
       if (itemSeconds(m) > remaining) break;
       chosen.push(m);
       remaining -= itemSeconds(m);
     }
-  } else if (!chosen.length && mobility[0]) {
-    chosen.push(mobility[0]);
   }
 
   const title = input.energy === 'low' ? 'Easy training day' : 'Training day';
-  return finish(ctx, { title, notes }, chosen, warmupFor(toItems(chosen, ctx), short), finisher, warmupSeconds);
+  return finish(ctx, { title, notes }, chosen, {
+    warmup: warmupFor(toItems(chosen, ctx), short),
+    warmupSeconds,
+    finisher,
+    cooldown: { climbed: false, max: short ? 3 : 4 },
+  });
 }
 
 export function buildPlan(input: RoutineInput): Plan {
