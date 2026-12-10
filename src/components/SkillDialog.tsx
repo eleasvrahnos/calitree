@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { dateKey, formatDay } from '../lib/dates';
 import { MASTERY_SESSIONS, type Progress, markMastered, unmarkMastered } from '../lib/progress';
 import { type UserData, setGoals, setManual } from '../lib/storage';
-import { childrenOf, demoQuery, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
+import { childrenOf, demoQuery, findSkill, formatRest, formatSets, getBranch, getSkill, unit } from '../lib/skills';
 import { figureFor } from '../lib/figures';
 import DemoLink from './DemoLink';
 import Dialog from './Dialog';
@@ -106,6 +106,7 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
         {formatSets(skill, skill.standard.sets, skill.standard.value)}
         {skill.standardNote ? `, ${skill.standardNote}` : ''}, in {MASTERY_SESSIONS} sessions in a row.
       </p>
+      <p className="muted small">Rest about {formatRest(skill.restSec)} between sets.</p>
 
       <h3>Your progress</h3>
       {status === 'locked' ? (

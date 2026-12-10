@@ -1668,6 +1668,14 @@ export function demoQuery(skill: Skill): string {
   return DEMO_QUERIES[skill.id] ?? `${skill.name} tutorial`;
 }
 
+/** "90 s", "2 min", "2 min 30 s". */
+export function formatRest(sec: number): string {
+  if (sec <= 90) return `${sec} s`;
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return s ? `${m} min ${s} s` : `${m} min`;
+}
+
 export function unit(skill: Skill, value?: number): string {
   if (skill.measure === 'hold') return 's';
   return value === 1 ? 'rep' : 'reps';

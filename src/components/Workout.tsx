@@ -1,8 +1,8 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
-import type { Felt, Progress, WorkoutLog } from '../lib/progress';
+import { type Felt, type Progress, type WorkoutLog, feltHint } from '../lib/progress';
 import { beep, unlockAudio } from '../lib/sound';
 import { type Settings, setActiveWorkout } from '../lib/storage';
-import { type Skill, SKILLS, demoQuery, formatSets, getBranch, getSkill, unit } from '../lib/skills';
+import { type Skill, SKILLS, demoQuery, formatRest, formatSets, getBranch, getSkill, unit } from '../lib/skills';
 import { type ActiveExercise, type ActiveWorkout, setsDone, swapExercise, toLog, totalSets } from '../lib/workout';
 import { figureFor } from '../lib/figures';
 import type { Drill } from '../lib/routine';
@@ -139,7 +139,10 @@ function ExerciseCard({ ex, index, progress, onChange, onSetDone, onTime, onSwap
           </button>
           <span className="muted small">{ex.reason}</span>
         </div>
-        <span className="chip">{formatSets(skill, ex.sets.length, ex.target)}</span>
+        <div className="exercise-dose">
+          <span className="chip">{formatSets(skill, ex.sets.length, ex.target)}</span>
+          <span className="muted small">Rest {formatRest(skill.restSec)}</span>
+        </div>
       </div>
 
       <details className="howto">
@@ -219,6 +222,9 @@ function ExerciseCard({ ex, index, progress, onChange, onSetDone, onTime, onSwap
           )}
         </div>
       </div>
+      <p className="muted small felt-hint">
+        <strong>{FELT.find((f) => f.value === ex.felt)!.label}:</strong> {feltHint(skill, ex.felt)}
+      </p>
     </section>
   );
 }

@@ -56,6 +56,30 @@ export function meetsStandard(skill: Skill, values: number[]): boolean {
   return values.filter((v) => v >= skill.standard.value).length >= skill.standard.sets;
 }
 
+const FELT_HINTS: Record<'reps' | 'hold' | 'stretch', Record<Felt, string>> = {
+  reps: {
+    easy: 'You could have done 3 or more clean reps on the last set. Bigger jump next time.',
+    good: '1–2 clean reps left on the last set. Normal step up next time.',
+    hard: 'Nothing left on the last set, your form broke down, or you needed extra rest. Same target next time.',
+  },
+  hold: {
+    easy: 'You could have held 10 or more seconds longer on the last set. Bigger jump next time.',
+    good: 'A few seconds left on the last set. Normal step up next time.',
+    hard: 'Shaking at the end, your form broke, or you needed extra rest. Same target next time.',
+  },
+  stretch: {
+    easy: 'Relaxed the whole time; you could have gone deeper. Bigger jump next time.',
+    good: 'A clear stretch you could breathe through. Normal step up next time.',
+    hard: 'You had to fight it or back off. Same target next time.',
+  },
+};
+
+/** What Easy, Good and Hard mean for this skill, judged on the last set. */
+export function feltHint(skill: Skill, felt: Felt): string {
+  const kind = skill.branch === 'mobility' && skill.measure === 'hold' ? 'stretch' : skill.measure;
+  return FELT_HINTS[kind][felt];
+}
+
 /**
  * Double progression: hit the target on every planned set and the target grows by one step
  * (two if it felt easy, none if it felt hard). If your weakest set beat the target, the new target

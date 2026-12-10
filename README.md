@@ -83,6 +83,14 @@ It uses double progression, per skill:
 
 Per-side skills (archer push-ups, pistols, one-leg levers…): log your weaker side.
 
+**Easy, Good or Hard** is about how much you had left on the **last set**, not how long you rested: Easy means 3+ more
+clean reps (or 10+ more seconds on a hold), Good means 1–2 reps or a few seconds left, Hard means nothing left, form
+breaking down, or needing extra rest. For stretches it's how relaxed you were. Each exercise shows a hint for the rating
+you picked.
+
+**Rest** is set per exercise and shown on each exercise card: 90 s for most strength work, 2–3 minutes for the hardest
+skills (planche, levers, one-arm work, muscle-ups), and 30 s for stretches. The rest timer starts when you tick a set.
+
 ## Your data
 
 Workouts, ticked skills and goals are saved in the browser's IndexedDB on this device; settings and a workout in

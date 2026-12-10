@@ -1129,6 +1129,18 @@ main {
   cursor: pointer;
 }
 
+.exercise-dose {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+.felt-hint {
+  margin: 8px 0 0;
+}
+
 .howto summary {
   padding: 6px 0;
   font-size: 0.85rem;
