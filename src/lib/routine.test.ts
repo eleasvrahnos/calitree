@@ -70,9 +70,11 @@ describe('buildPlan', () => {
     expect(tue.items.filter((i) => !i.light).every((i) => !getSkill(i.skillId).stress.includes('push'))).toBe(true);
   });
 
-  it('allows one bar skill after climbing when turned on', () => {
+  it('allows one bar skill after climbing when turned on, with enough sets to count toward mastery', () => {
     const p = plan(TUE, { barOnClimbDays: true });
     expect(skills(p).filter((s) => s.stress.includes('pull'))).toHaveLength(1);
+    const bar = p.items.find((i) => getSkill(i.skillId).stress.includes('pull'))!;
+    expect(bar.sets).toBe(getSkill(bar.skillId).standard.sets);
   });
 
   it('works toward a goal when pulling is allowed', () => {

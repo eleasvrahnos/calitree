@@ -73,7 +73,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
         />
         <Toggle
           label="Bar skills after climbing"
-          help="Adds two sets of one bar skill, like the front lever, to that session while you're warm. Useful if your week leaves no other day for bar work."
+          help="Adds one bar skill, like the front lever, to that session while you're warm. Useful if your week leaves no other day for bar work."
           checked={s.barOnClimbDays}
           onChange={(v) => updateSettings({ barOnClimbDays: v })}
         />

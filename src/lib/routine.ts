@@ -409,7 +409,7 @@ function climbDayPlan(ctx: Context): Plan {
     const blocked = new Set(RECOVERING.filter((s) => stressesOn(input.logs, addDays(input.date, -1)).has(s)));
     const bar = rankBranch('pull', ctx, blocked).find((s) => s.measure === 'hold') ?? rankBranch('pull', ctx, blocked)[0];
     if (bar) {
-      add({ ...candidate(bar, ctx), sets: 2 }, true);
+      add(candidate(bar, ctx), true);
       notes[0] = 'Do this after you climb: one bar skill while you’re warm, pushing to balance the pulling, then stretching.';
     }
   }

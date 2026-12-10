@@ -53,7 +53,8 @@ without wearing you out for the wall.
   while you're fresh.
 - **Climbing days:** a short session for *after* you climb: pushing to balance the pulling, stretching, shoulder care and
   a cool-down. No pulling or grip. If your harder pushing needs its rest day, it's easy push-ups instead. You can turn the
-  session off (you still get the cool-down stretches), or add two sets of one bar skill (like the front lever) in Settings.
+  session off (you still get the cool-down stretches), or add one bar skill (like the front lever) in Settings. It gets
+  its full sets, so those sessions count toward mastering it.
 - **The day before a climbing day:** no pulling or grip work, so you climb fresh.
 - **Rest days:** a stretching session and a little handstand practice.
 - **Recovery:** pushing, pulling, core and legs each get a day off after a hard session. Handstand balance work and
