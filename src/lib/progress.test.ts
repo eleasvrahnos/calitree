@@ -82,4 +82,24 @@ describe('manual mastery', () => {
 
     expect(Object.keys(unmarkMastered(manual, 'scap-pull'))).toEqual(['dead-hang']);
   });
+
+  it('counts the steps before a mastered skill as mastered, even ones added to the tree later', () => {
+    // Saved before toe touch existed: only the pike fold was marked.
+    const p = computeProgress([], { 'pike-fold': '2026-01-01' });
+    expect(p.status['toe-touch']).toBe('mastered');
+    expect(p.status['half-split']).toBe('unlocked');
+  });
+});
+
+describe('position standards', () => {
+  it('only counts sets toward mastery when you reached the position', () => {
+    const touch = (date: string, belowStandard?: boolean) => log(date, { ...ex('toe-touch', [30, 30, 30], 30), belowStandard });
+    const notReached = computeProgress([touch('2026-02-01', true), touch('2026-02-03', true)]);
+    expect(notReached.status['toe-touch']).toBe('unlocked');
+    expect(notReached.states['toe-touch'].target).toBe(30);
+
+    const reached = computeProgress([touch('2026-02-01'), touch('2026-02-03')]);
+    expect(reached.status['toe-touch']).toBe('mastered');
+    expect(reached.status['pike-fold']).toBe('unlocked');
+  });
 });

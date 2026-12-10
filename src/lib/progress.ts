@@ -16,6 +16,8 @@ export interface LoggedExercise {
   felt: Felt;
   /** Easy volume (2 sets of something mastered) that doesn't need a rest day after it. */
   light?: boolean;
+  /** You didn't reach the position the standard asks for (like fingertips on your toes), so it can't count toward mastery. */
+  belowStandard?: boolean;
 }
 
 export interface WorkoutLog {
@@ -52,8 +54,8 @@ export interface Progress {
 /** Skills you marked as "I can already do this", with the date you marked them. */
 export type ManualMastery = Record<string, string>;
 
-export function meetsStandard(skill: Skill, values: number[]): boolean {
-  return values.filter((v) => v >= skill.standard.value).length >= skill.standard.sets;
+export function meetsStandard(skill: Skill, ex: Pick<LoggedExercise, 'values' | 'belowStandard'>): boolean {
+  return !ex.belowStandard && ex.values.filter((v) => v >= skill.standard.value).length >= skill.standard.sets;
 }
 
 const FELT_HINTS: Record<'reps' | 'hold' | 'stretch', Record<Felt, string>> = {
@@ -107,7 +109,7 @@ export function initialState(skill: Skill): SkillState {
 
 export function applyResult(skill: Skill, state: SkillState, ex: LoggedExercise, date: string): SkillState {
   if (!ex.values.length) return state;
-  const met = meetsStandard(skill, ex.values);
+  const met = meetsStandard(skill, ex);
   const streak = met ? state.streak + 1 : 0;
   const newlyMastered = !state.mastered && streak >= MASTERY_SESSIONS;
   return {
@@ -137,6 +139,14 @@ export function computeProgress(logs: WorkoutLog[], manual: ManualMastery = {}):
     for (const ex of log.exercises) {
       const skill = findSkill(ex.skillId);
       if (skill) states[skill.id] = applyResult(skill, states[skill.id], ex, log.date);
+    }
+  }
+  // Mastering a skill means you can do what it builds on, including steps added to the tree after you mastered it.
+  for (const s of SKILLS) {
+    if (!states[s.id].mastered) continue;
+    for (const id of ancestorsOf(s.id)) {
+      if (states[id].mastered) continue;
+      states[id] = { ...states[id], mastered: true, masteredOn: states[s.id].masteredOn, target: findSkill(id)!.standard.value };
     }
   }
   const status: Record<string, Status> = {};
@@ -185,7 +195,7 @@ export function summarize(before: Progress, after: Progress, log: WorkoutLog): W
       values: ex.values,
       oldTarget: before.states[skill.id].target,
       newTarget: after.states[skill.id].target,
-      metStandard: meetsStandard(skill, ex.values),
+      metStandard: meetsStandard(skill, ex),
       streak: after.states[skill.id].streak,
     });
   }

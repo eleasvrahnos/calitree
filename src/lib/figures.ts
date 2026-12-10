@@ -402,6 +402,7 @@ export const FIGURES: Record<string, FigureSpec> = {
       toe: -90,
     },
   },
+  'toe-touch': { body: { foot: [58, F], foot2: [62, F], hip: [60, 60], sh: [78, 73], hand: [62, 93.5], hand2: [62.5, 93.5], elbow: -1 } },
   'pike-fold': { body: { foot: [58, F], foot2: [62, F], hip: [60, 60], sh: [63.8, 81.7], hand: [61, 91], hand2: [62, 91], elbow: -1 } },
   'seated-pike': { body: { hip: [40, 90], foot: { a: [0, 0] }, sh: [61.3, 84.3], hand: [72, 88], hand2: [73, 88], elbow: -1 } },
   'reverse-tabletop': { body: { sh: [40, 77], hip: [62, 77], foot: { a: [0, 90] }, hand: [20.3, F] } },

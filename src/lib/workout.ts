@@ -15,6 +15,8 @@ export interface ActiveExercise {
   reason: string;
   light?: boolean;
   felt: Felt;
+  /** Ticked when you reached the position the skill's standard asks for. */
+  reached?: boolean;
 }
 
 export interface ActiveWorkout {
@@ -101,6 +103,7 @@ export function toLog(w: ActiveWorkout, finishedAt = Date.now()): WorkoutLog {
         values: ex.sets.filter((s) => s.done && s.value > 0).map((s) => s.value),
         felt: ex.felt,
         ...(ex.light ? { light: true } : {}),
+        ...(getSkill(ex.skillId).standardNote && !ex.reached ? { belowStandard: true } : {}),
       }))
       .filter((ex) => ex.values.length),
   };

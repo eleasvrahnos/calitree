@@ -194,6 +194,19 @@ function ExerciseCard({ ex, index, progress, onChange, onSetDone, onTime, onSwap
         ))}
       </ol>
 
+      {skill.standardNote && (
+        <label className="option toggle reached">
+          <span>
+            Reached the position
+            <span className="muted small block">
+              {skill.standardNote.charAt(0).toUpperCase() + skill.standardNote.slice(1)}. Only sets in this position count toward
+              mastering it.
+            </span>
+          </span>
+          <input type="checkbox" checked={!!ex.reached} onChange={(e) => onChange({ ...ex, reached: e.target.checked })} />
+        </label>
+      )}
+
       <div className="exercise-foot">
         <div className="segmented small-seg" aria-label="How did it feel?">
           {FELT.map((f) => (

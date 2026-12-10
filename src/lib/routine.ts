@@ -295,7 +295,7 @@ const COOLDOWN: Record<Area, { skills: string[]; fallback?: Drill }> = {
   chest: { skills: [], fallback: drill('doorway-chest-stretch', '30 s per side') },
   lats: { skills: ['puppy-stretch'], fallback: drill('childs-pose', '30 s') },
   hipFlexors: { skills: ['couch-stretch', 'hip-flexor-stretch'] },
-  hamstrings: { skills: ['seated-pike', 'half-split', 'pike-fold'] },
+  hamstrings: { skills: ['seated-pike', 'half-split', 'pike-fold', 'toe-touch'] },
   hips: { skills: ['pigeon-stretch'] },
   adductors: { skills: ['frog-stretch'], fallback: drill('butterfly', '30 s') },
   calves: { skills: ['ankle-stretch'] },

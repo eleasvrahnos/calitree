@@ -10,7 +10,7 @@ flag), plus household things like a chair, a wall or a towel.
 
 ## Features
 
-- **Skill tree with 100 skills in six branches:** Push, Balance (handstands), Core (including the human flag), Pull
+- **Skill tree with 101 skills in six branches:** Push, Balance (handstands), Core (including the human flag), Pull
   (bar), Legs and Mobility.
   Each skill unlocks when you've mastered what it needs, sometimes from another branch (the tuck front lever needs
   pull-ups *and* the hollow body hold). Tap any skill for a drawing of it, how to do it, form cues, the standard to
@@ -19,11 +19,14 @@ flag), plus household things like a chair, a wall or a towel.
   how-to, form cues, a simple drawing of the key position (with a faint second position for movements, like the bottom
   of a push-up) and a **Watch a demo** link that opens a YouTube search for it. Tap any drill name on the home or
   workout screen to see it. The drawings work offline; the demo link needs a connection.
-- **Flexibility:** the Mobility branch has 23 stretches in progressions toward the **front split**, **middle split**,
-  pancake and bridge, plus hip rotation (pigeon, 90/90), hip flexors, shoulders, forearms, wrists and ankles. Every
-  training and climbing session includes at least one stretch from the tree and ends with a **cool-down**.
+- **Flexibility:** the Mobility branch has 24 stretches in progressions toward **touching your toes**, the
+  **front split**, **middle split**, pancake and bridge, plus hip rotation (pigeon, 90/90), hip flexors, shoulders,
+  forearms, wrists and ankles. Every training and climbing session includes at least one stretch from the tree and ends
+  with a **cool-down**.
 - **Mastery standards:** every skill has one, like 3 × 15 push-ups or 3 × 15 s tuck front lever. Meet it in **two
-  sessions in a row** and the skill is mastered, which unlocks what comes after it.
+  sessions in a row** and the skill is mastered, which unlocks what comes after it. Some skills, mostly stretches, also
+  have a position to reach, like fingertips on your toes with straight knees. Their workout card has a **Reached the
+  position** tick: the hold time still goes up without it, but the session only counts toward mastery when it's ticked.
 - **Starting point:** tick what you can already do (everything it builds on is ticked too), set your week and pick goals.
   You can also mark any skill in the tree with **I can already do this**.
 - **A workout every day** that adapts to your progress, your week and yesterday's training. See below. Once you've saved
