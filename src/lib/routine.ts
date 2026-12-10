@@ -1,4 +1,5 @@
 import { addDays, daysBetween, weekday } from './dates';
+import { findDrill } from './drills';
 import type { DayType, Progress, WorkoutLog } from './progress';
 import { BRANCHES, type BranchId, type Skill, type Stress, SKILLS, ancestorsOf, findSkill, getBranch, getSkill } from './skills';
 
@@ -20,6 +21,8 @@ export interface Drill {
   dose: string;
   /** The tree skill this drill is, so it can be opened. */
   skillId?: string;
+  /** Or the drill in drills.ts. */
+  drillId?: string;
 }
 
 export interface Plan {
@@ -253,26 +256,29 @@ function toItems(chosen: Candidate[], ctx: Context): PlanItem[] {
     }));
 }
 
+/** A drill from the catalog in drills.ts, so it can show its explanation. */
+function drill(id: string, dose: string): Drill {
+  const info = findDrill(id);
+  if (!info) throw new Error(`Unknown drill: ${id}`);
+  return { name: info.name, dose, drillId: id };
+}
+
 function warmupFor(items: PlanItem[], short: boolean): Drill[] {
   const skills = items.map((i) => getSkill(i.skillId));
   const has = (s: Stress) => skills.some((k) => k.stress.includes(s));
-  const drills: Drill[] = [
-    { name: 'Jog in place or jumping jacks', dose: short ? '30 s' : '1 min' },
-    { name: 'Arm circles', dose: '10 each way' },
-    { name: 'Cat-cow', dose: '8 slow reps' },
-  ];
-  if (has('wrist') || has('push')) drills.push({ name: 'Wrist circles and palm rocks', dose: '10 each' });
-  if (has('push') || has('pull')) drills.push({ name: 'Scapular push-ups', dose: '10' });
-  if (skills.some((k) => k.bar)) drills.push({ name: 'Dead hang and scap pulls', dose: '20 s + 5 reps' });
-  if (has('legs')) drills.push({ name: 'Deep squat with knee pushes', dose: '30 s' });
+  const drills: Drill[] = [drill('jog', short ? '30 s' : '1 min'), drill('arm-circles', '10 each way'), drill('cat-cow', '8 slow reps')];
+  if (has('wrist') || has('push')) drills.push(drill('wrist-prep', '10 each'));
+  if (has('push') || has('pull')) drills.push(drill('scap-push-up', '10'));
+  if (skills.some((k) => k.bar)) drills.push(drill('hang-prep', '20 s + 5 reps'));
+  if (has('legs')) drills.push(drill('squat-prep', '30 s'));
   return drills;
 }
 
 /** Shoulder care that balances climbing. */
 const PREHAB: Drill[] = [
-  { name: 'Prone Y-T-W raises', dose: '2 × 8 of each letter' },
-  { name: 'Scapular push-ups', dose: '2 × 12' },
-  { name: 'Forearm extensor stretch', dose: '30 s per arm' },
+  drill('ytw', '2 × 8 of each letter'),
+  drill('scap-push-up', '2 × 12'),
+  drill('forearm-extensor-stretch', '30 s per arm'),
 ];
 
 type Area = 'forearms' | 'wrists' | 'chest' | 'lats' | 'hipFlexors' | 'hamstrings' | 'hips' | 'adductors' | 'calves' | 'abs';
@@ -281,14 +287,14 @@ type Area = 'forearms' | 'wrists' | 'chest' | 'lats' | 'hipFlexors' | 'hamstring
 const COOLDOWN: Record<Area, { skills: string[]; fallback?: Drill }> = {
   forearms: { skills: ['forearm-stretch'] },
   wrists: { skills: ['wrist-stretch', 'forearm-stretch'] },
-  chest: { skills: [], fallback: { name: 'Doorway chest stretch', dose: '30 s per side' } },
-  lats: { skills: ['puppy-stretch'], fallback: { name: 'Child’s pose, arms reaching forward', dose: '30 s' } },
+  chest: { skills: [], fallback: drill('doorway-chest-stretch', '30 s per side') },
+  lats: { skills: ['puppy-stretch'], fallback: drill('childs-pose', '30 s') },
   hipFlexors: { skills: ['couch-stretch', 'hip-flexor-stretch'] },
   hamstrings: { skills: ['seated-pike', 'half-split', 'pike-fold'] },
   hips: { skills: ['pigeon-stretch'] },
-  adductors: { skills: ['frog-stretch'], fallback: { name: 'Butterfly stretch', dose: '30 s' } },
+  adductors: { skills: ['frog-stretch'], fallback: drill('butterfly', '30 s') },
   calves: { skills: ['ankle-stretch'] },
-  abs: { skills: [], fallback: { name: 'Cobra stretch', dose: '30 s' } },
+  abs: { skills: [], fallback: drill('cobra', '30 s') },
 };
 
 /** Areas to stretch after a session, most important first. */
@@ -426,10 +432,7 @@ function restDayPlan(ctx: Context): Plan {
       remaining -= itemSeconds(m);
     }
   }
-  const warmup: Drill[] = [
-    { name: 'Easy walk or light movement', dose: '2 min' },
-    { name: 'Wrist circles and palm rocks', dose: '10 each' },
-  ];
+  const warmup: Drill[] = [drill('easy-walk', '2 min'), drill('wrist-prep', '10 each')];
   return finish(ctx, { title: 'Rest day', notes: ['Easy stretching and a little skill practice. Nothing that makes you sore.'] }, chosen, {
     warmup,
     warmupSeconds: SHORT_WARMUP_SECONDS,

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import DrillDialog from './components/DrillDialog';
 import History from './components/History';
 import Icon from './components/Icon';
 import ResultsDialog from './components/ResultsDialog';
@@ -8,8 +9,9 @@ import SkillDialog from './components/SkillDialog';
 import Today from './components/Today';
 import TreeView from './components/TreeView';
 import Workout from './components/Workout';
+import { findDrillByName } from './lib/drills';
 import { type WorkoutLog, type WorkoutSummary, computeProgress, summarize } from './lib/progress';
-import type { Plan } from './lib/routine';
+import type { Drill, Plan } from './lib/routine';
 import { saveWorkout, setActiveWorkout, useActiveWorkout, useData, useSettings } from './lib/storage';
 import { startWorkout } from './lib/workout';
 
@@ -71,8 +73,14 @@ export default function App() {
   const active = useActiveWorkout();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [skillId, setSkillId] = useState<string | null>(null);
+  const [drillId, setDrillId] = useState<string | null>(null);
   const [result, setResult] = useState<{ summary: WorkoutSummary; log: WorkoutLog } | null>(null);
   const progress = useMemo(() => (data ? computeProgress(data.logs, data.manual) : null), [data]);
+
+  const openDrill = (d: Drill) => {
+    if (d.skillId) setSkillId(d.skillId);
+    else setDrillId(d.drillId ?? findDrillByName(d.name)?.id ?? null);
+  };
 
   const missingWorkout = route === 'workout' && !active;
   useEffect(() => {
@@ -128,7 +136,15 @@ export default function App() {
         ) : (
           <>
             {route === 'today' && (
-              <Today data={data} progress={progress} settings={settings} active={active} onOpenSkill={setSkillId} onStart={start} />
+              <Today
+                data={data}
+                progress={progress}
+                settings={settings}
+                active={active}
+                onOpenSkill={setSkillId}
+                onOpenDrill={openDrill}
+                onStart={start}
+              />
             )}
             {route === 'tree' && <TreeView progress={progress} goals={data.goals} branch={settings.treeBranch} onOpenSkill={setSkillId} />}
             {route === 'history' && <History logs={data.logs} onOpenSkill={setSkillId} />}
@@ -138,6 +154,7 @@ export default function App() {
                 progress={progress}
                 settings={settings}
                 onOpenSkill={setSkillId}
+                onOpenDrill={openDrill}
                 onFinish={finish}
                 onDiscard={discard}
               />
@@ -162,6 +179,7 @@ export default function App() {
         <SkillDialog skillId={skillId} progress={progress} data={data} onClose={() => setSkillId(null)} onOpenSkill={setSkillId} />
       )}
       <ResultsDialog result={result} onClose={() => setResult(null)} onOpenSkill={setSkillId} />
+      <DrillDialog drillId={drillId} onClose={() => setDrillId(null)} />
       <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </div>
   );

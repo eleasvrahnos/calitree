@@ -2,8 +2,11 @@ import type { CSSProperties } from 'react';
 import { dateKey, formatDay } from '../lib/dates';
 import { MASTERY_SESSIONS, type Progress, markMastered, unmarkMastered } from '../lib/progress';
 import { type UserData, setGoals, setManual } from '../lib/storage';
-import { childrenOf, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
+import { childrenOf, demoQuery, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
+import { figureFor } from '../lib/figures';
+import DemoLink from './DemoLink';
 import Dialog from './Dialog';
+import Figure from './Figure';
 import Icon from './Icon';
 
 interface SkillDialogProps {
@@ -44,6 +47,7 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
     .slice(0, 6);
   const children = childrenOf(skill.id);
   const u = unit(skill);
+  const figure = figureFor(skill.id);
 
   const toggleGoal = () => void setGoals(goal ? data.goals.filter((g) => g !== skill.id) : [...data.goals, skill.id]);
   const markDone = () => void setManual(markMastered(data.manual, skill.id, dateKey()));
@@ -85,6 +89,7 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
         {skill.bar && <span className="chip">Pull-up bar</span>}
       </div>
       <p>{skill.summary}</p>
+      {figure && <Figure spec={figure} color={branch.color} label={skill.name} />}
 
       <h3>How to</h3>
       <p>{skill.howTo}</p>
@@ -94,6 +99,7 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
         ))}
       </ul>
       {skill.equipment && <p className="muted small">You need: {skill.equipment}</p>}
+      <DemoLink query={demoQuery(skill)} />
 
       <h3>To master it</h3>
       <p>

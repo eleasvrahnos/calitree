@@ -1654,6 +1654,20 @@ export function descendantsOf(id: string): Set<string> {
   return out;
 }
 
+/** Search terms for skills whose name alone doesn't find good demo videos. */
+const DEMO_QUERIES: Record<string, string> = {
+  handstand: 'freestanding handstand hold tutorial',
+  'wall-toe-pulls': 'chest to wall handstand toe pulls',
+  'explosive-pull-up': 'explosive high pull up tutorial',
+  'advanced-shrimp-squat': 'shrimp squat tutorial',
+  'ninety-ninety': '90 90 hip switch mobility',
+};
+
+/** YouTube search terms for a demo of this skill. */
+export function demoQuery(skill: Skill): string {
+  return DEMO_QUERIES[skill.id] ?? `${skill.name} tutorial`;
+}
+
 export function unit(skill: Skill, value?: number): string {
   if (skill.measure === 'hold') return 's';
   return value === 1 ? 'rep' : 'reps';

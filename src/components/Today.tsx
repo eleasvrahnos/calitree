@@ -13,6 +13,7 @@ interface TodayProps {
   settings: Settings;
   active: ActiveWorkout | null;
   onOpenSkill: (id: string) => void;
+  onOpenDrill: (drill: Drill) => void;
   onStart: (plan: Plan) => void;
 }
 
@@ -24,8 +25,8 @@ const DAY_TYPES: { value: DayType; label: string; icon: IconName }[] = [
 
 const MINUTES = [20, 30, 45, 60];
 
-function DrillDetails(props: { title: string; noun: string; drills: Drill[]; open?: boolean; onOpenSkill: (id: string) => void }) {
-  const { title, noun, drills, open, onOpenSkill } = props;
+function DrillDetails(props: { title: string; noun: string; drills: Drill[]; open?: boolean; onOpenDrill: (drill: Drill) => void }) {
+  const { title, noun, drills, open, onOpenDrill } = props;
   if (!drills.length) return null;
   return (
     <details className="drills" open={open}>
@@ -35,13 +36,9 @@ function DrillDetails(props: { title: string; noun: string; drills: Drill[]; ope
       <ul>
         {drills.map((d) => (
           <li key={d.name}>
-            {d.skillId ? (
-              <button className="link-btn" onClick={() => onOpenSkill(d.skillId!)}>
-                {d.name}
-              </button>
-            ) : (
-              d.name
-            )}{' '}
+            <button className="link-btn" onClick={() => onOpenDrill(d)}>
+              {d.name}
+            </button>{' '}
             <span className="muted">{d.dose}</span>
           </li>
         ))}
@@ -70,7 +67,7 @@ function PlanList({ plan, onOpenSkill }: { plan: Plan; onOpenSkill: (id: string)
   );
 }
 
-export default function Today({ data, progress, settings, active, onOpenSkill, onStart }: TodayProps) {
+export default function Today({ data, progress, settings, active, onOpenSkill, onOpenDrill, onStart }: TodayProps) {
   const choice = useTodayChoice();
   const date = choice.date;
   const minutes = choice.minutes ?? settings.minutes;
@@ -174,14 +171,14 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
           <h2>Today's workout</h2>
           {plan.items.length > 0 && <span className="muted small">about {plan.minutes} min</span>}
         </div>
-        <DrillDetails title="Warm-up" noun="drills" drills={plan.warmup} onOpenSkill={onOpenSkill} />
+        <DrillDetails title="Warm-up" noun="drills" drills={plan.warmup} onOpenDrill={onOpenDrill} />
         {plan.items.length ? (
           <PlanList plan={plan} onOpenSkill={onOpenSkill} />
         ) : (
           !plan.cooldown.length && <p className="muted">Nothing planned. Enjoy the day.</p>
         )}
-        <DrillDetails title="Shoulder care" noun="drills" drills={plan.finisher} onOpenSkill={onOpenSkill} />
-        <DrillDetails title="Cool-down" noun="stretches" drills={plan.cooldown} open={!plan.items.length} onOpenSkill={onOpenSkill} />
+        <DrillDetails title="Shoulder care" noun="drills" drills={plan.finisher} onOpenDrill={onOpenDrill} />
+        <DrillDetails title="Cool-down" noun="stretches" drills={plan.cooldown} open={!plan.items.length} onOpenDrill={onOpenDrill} />
         {(plan.items.length > 0 || active) && (
           <div className="card-actions">
             <button className="btn btn-primary btn-large" onClick={() => onStart(plan)}>

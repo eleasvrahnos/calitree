@@ -1667,3 +1667,84 @@ main {
 .target-change.same {
   color: var(--muted);
 }
+
+/* ---------- Figures ---------- */
+
+.figure {
+  --fig-color: var(--fig, var(--accent-text));
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  margin: 4px auto 8px;
+  border-radius: 12px;
+  background: var(--elev);
+}
+
+.figure-small {
+  max-width: 220px;
+}
+
+.fig-floor {
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.fig-prop-line {
+  stroke: var(--muted);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+
+.fig-box {
+  fill: var(--card);
+  stroke: var(--border);
+  stroke-width: 1.2;
+}
+
+.fig-bar {
+  fill: var(--muted);
+}
+
+.fig-body,
+.fig-ghost {
+  fill: none;
+  stroke: var(--fig-color);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fig-ghost {
+  opacity: 0.22;
+}
+
+.fig-limb {
+  stroke-width: 4;
+}
+
+.fig-limb.far {
+  opacity: 0.45;
+}
+
+.fig-torso {
+  stroke-width: 5;
+}
+
+.fig-head {
+  fill: var(--elev);
+  stroke-width: 2.4;
+}
+
+.fig-eye {
+  fill: var(--fig-color);
+  stroke: none;
+}
+
+.demo-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 8px;
+  font-weight: 600;
+  text-decoration: none;
+}

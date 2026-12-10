@@ -2,9 +2,12 @@ import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import type { Felt, Progress, WorkoutLog } from '../lib/progress';
 import { beep, unlockAudio } from '../lib/sound';
 import { type Settings, setActiveWorkout } from '../lib/storage';
-import { type Skill, SKILLS, formatSets, getBranch, getSkill, unit } from '../lib/skills';
+import { type Skill, SKILLS, demoQuery, formatSets, getBranch, getSkill, unit } from '../lib/skills';
 import { type ActiveExercise, type ActiveWorkout, setsDone, swapExercise, toLog, totalSets } from '../lib/workout';
+import { figureFor } from '../lib/figures';
 import type { Drill } from '../lib/routine';
+import DemoLink from './DemoLink';
+import Figure from './Figure';
 import Icon from './Icon';
 
 interface WorkoutProps {
@@ -12,6 +15,7 @@ interface WorkoutProps {
   progress: Progress;
   settings: Settings;
   onOpenSkill: (id: string) => void;
+  onOpenDrill: (drill: Drill) => void;
   onFinish: (log: WorkoutLog) => void;
   onDiscard: () => void;
 }
@@ -42,11 +46,11 @@ interface DrillListProps {
   drills: Drill[];
   done: string[];
   onToggle: (key: string) => void;
-  onOpenSkill: (id: string) => void;
+  onOpenDrill: (drill: Drill) => void;
   note?: string;
 }
 
-function DrillList({ title, section, drills, done, onToggle, onOpenSkill, note }: DrillListProps) {
+function DrillList({ title, section, drills, done, onToggle, onOpenDrill, note }: DrillListProps) {
   if (!drills.length) return null;
   return (
     <section className="card drill-card">
@@ -59,13 +63,9 @@ function DrillList({ title, section, drills, done, onToggle, onOpenSkill, note }
             <li key={key}>
               <label>
                 <input type="checkbox" checked={done.includes(key)} onChange={() => onToggle(key)} />
-                {d.skillId ? (
-                  <button type="button" className="link-btn drill-name" onClick={() => onOpenSkill(d.skillId!)}>
-                    {d.name}
-                  </button>
-                ) : (
-                  <span className="drill-name">{d.name}</span>
-                )}
+                <button type="button" className="link-btn drill-name" onClick={() => onOpenDrill(d)}>
+                  {d.name}
+                </button>
                 <span className="muted small">{d.dose}</span>
               </label>
             </li>
@@ -120,6 +120,7 @@ interface CardProps {
 
 function ExerciseCard({ ex, index, progress, onChange, onSetDone, onTime, onSwap, onOpenSkill }: CardProps) {
   const skill = getSkill(ex.skillId);
+  const figure = figureFor(skill.id);
   const u = unit(skill);
   const step = skill.measure === 'hold' && skill.step >= 5 ? 5 : 1;
   const swaps = SKILLS.filter((s) => s.branch === skill.branch && s.id !== skill.id && progress.status[s.id] !== 'locked').sort(
@@ -143,6 +144,7 @@ function ExerciseCard({ ex, index, progress, onChange, onSetDone, onTime, onSwap
 
       <details className="howto">
         <summary>How to</summary>
+        {figure && <Figure spec={figure} color={getBranch(skill.branch).color} label={skill.name} small />}
         <p>{skill.howTo}</p>
         <ul className="cues">
           {skill.cues.map((c) => (
@@ -150,6 +152,7 @@ function ExerciseCard({ ex, index, progress, onChange, onSetDone, onTime, onSwap
           ))}
         </ul>
         {skill.equipment && <p className="muted small">You need: {skill.equipment}</p>}
+        <DemoLink query={demoQuery(skill)} />
       </details>
 
       <ol className="set-list">
@@ -220,7 +223,7 @@ function ExerciseCard({ ex, index, progress, onChange, onSetDone, onTime, onSwap
   );
 }
 
-export default function Workout({ workout, progress, settings, onOpenSkill, onFinish, onDiscard }: WorkoutProps) {
+export default function Workout({ workout, progress, settings, onOpenSkill, onOpenDrill, onFinish, onDiscard }: WorkoutProps) {
   const [rest, setRest] = useState<{ endsAt: number; total: number } | null>(null);
   const [timing, setTiming] = useState<{ ex: number; set: number } | null>(null);
   const now = useNow(rest ? 250 : 1000);
@@ -280,7 +283,7 @@ export default function Workout({ workout, progress, settings, onOpenSkill, onFi
         <div className="bar-fill" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
       </div>
 
-      <DrillList title="Warm-up" section="warmup" drills={workout.warmup} done={workout.drillsDone} onToggle={toggleDrill} onOpenSkill={onOpenSkill} />
+      <DrillList title="Warm-up" section="warmup" drills={workout.warmup} done={workout.drillsDone} onToggle={toggleDrill} onOpenDrill={onOpenDrill} />
       {workout.exercises.map((ex, i) => (
         <ExerciseCard
           key={`${i}-${ex.skillId}`}
@@ -304,7 +307,7 @@ export default function Workout({ workout, progress, settings, onOpenSkill, onFi
         drills={workout.finisher}
         done={workout.drillsDone}
         onToggle={toggleDrill}
-        onOpenSkill={onOpenSkill}
+        onOpenDrill={onOpenDrill}
       />
       <DrillList
         title="Cool-down"
@@ -313,7 +316,7 @@ export default function Workout({ workout, progress, settings, onOpenSkill, onFi
         drills={workout.cooldown ?? []}
         done={workout.drillsDone}
         onToggle={toggleDrill}
-        onOpenSkill={onOpenSkill}
+        onOpenDrill={onOpenDrill}
       />
 
       <div className="start-bar workout-bar">

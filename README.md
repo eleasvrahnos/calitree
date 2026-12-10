@@ -11,8 +11,12 @@ Everything is bodyweight. The only equipment is a pull-up bar, plus household th
 
 - **Skill tree with 96 skills in six branches:** Push, Balance (handstands), Core, Pull (bar), Legs and Mobility.
   Each skill unlocks when you've mastered what it needs, sometimes from another branch (the tuck front lever needs
-  pull-ups *and* the hollow body hold). Tap any skill for how to do it, form cues, the standard to master it, your
-  history, what it needs and what it unlocks.
+  pull-ups *and* the hollow body hold). Tap any skill for a drawing of it, how to do it, form cues, the standard to
+  master it, your history, what it needs and what it unlocks.
+- **Explanations and visuals for everything:** every skill and every warm-up, shoulder-care and cool-down drill has a
+  how-to, form cues, a simple drawing of the key position (with a faint second position for movements, like the bottom
+  of a push-up) and a **Watch a demo** link that opens a YouTube search for it. Tap any drill name on the home or
+  workout screen to see it. The drawings work offline; the demo link needs a connection.
 - **Flexibility:** the Mobility branch has 23 stretches in progressions toward the **front split**, **middle split**,
   pancake and bridge, plus hip rotation (pigeon, 90/90), hip flexors, shoulders, forearms, wrists and ankles. Every
   training and climbing session includes at least one stretch from the tree and ends with a **cool-down**.
@@ -124,11 +128,13 @@ It then opens full-screen like a native app and works offline.
 | Path | Purpose |
 | --- | --- |
 | `src/lib/skills.ts` | The skill tree: branches, skills, standards, cues, and graph helpers |
+| `src/lib/drills.ts` | Warm-up, shoulder-care and cool-down drills that aren't in the tree, and demo links |
+| `src/lib/figures.ts` | The drawings: a few joint positions per exercise, with elbows and knees solved from fixed limb lengths |
 | `src/lib/progress.ts` | Target progression, mastery, replaying history, ticking skills, workout summaries |
 | `src/lib/routine.ts` | Building a day's plan from your week, recovery, goals and session length |
 | `src/lib/workout.ts` | A workout in progress, swapping exercises, turning it into a history entry |
 | `src/lib/storage.ts` | Settings, today's choices, the workout in progress, IndexedDB data, backups |
-| `src/components/` | UI (Today, TreeView, SkillDialog, Workout, ResultsDialog, History, Setup, Settings) |
+| `src/components/` | UI (Today, TreeView, SkillDialog, DrillDialog, Figure, Workout, ResultsDialog, History, Setup, Settings) |
 
 Training content is general guidance, not medical advice. Stop if something hurts, and build up wrist and finger
 loading gradually.

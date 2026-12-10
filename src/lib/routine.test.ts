@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { DayType, WorkoutLog } from './progress';
 import { computeProgress, markMastered } from './progress';
 import { type RoutineInput, buildPlan, pullDaysPerWeek } from './routine';
-import { ancestorsOf, getSkill } from './skills';
+import { ancestorsOf, findSkill, getSkill } from './skills';
+import { findDrill } from './drills';
 
 // 2026-03-02 is a Monday. Climbing on Tuesday and Thursday.
 const SCHEDULE: DayType[] = ['rest', 'train', 'climb', 'train', 'climb', 'train', 'train'];
@@ -123,6 +124,13 @@ describe('buildPlan', () => {
     const p = plan(TUE, { climbDaySession: false });
     expect(p.items).toEqual([]);
     expect(p.cooldown.map((d) => d.skillId)).toContain('forearm-stretch');
+  });
+
+  it('explains every warm-up, shoulder-care and cool-down drill it plans', () => {
+    const plans = [MON, TUE, FRI, SAT, SUN].flatMap((d) => [plan(d), plan(d, { minutes: 20 }), plan(d, { climbDaySession: false })]);
+    const drills = plans.flatMap((p) => [...p.warmup, ...p.finisher, ...p.cooldown]);
+    expect(drills.length).toBeGreaterThan(0);
+    for (const d of drills) expect(d.skillId ? findSkill(d.skillId) : findDrill(d.drillId ?? ''), d.name).toBeDefined();
   });
 
   it('works toward a flexibility goal in the session and the cool-down', () => {
