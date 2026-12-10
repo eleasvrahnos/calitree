@@ -16,7 +16,7 @@ export interface Branch {
 export const BRANCHES: Branch[] = [
   { id: 'push', name: 'Push', color: '#f0803c', blurb: 'Push-ups to the one-arm push-up, dips and the planche.' },
   { id: 'balance', name: 'Balance', color: '#b383e8', blurb: 'Handstands, handstand push-ups and arm balances.' },
-  { id: 'core', name: 'Core', color: '#e0b030', blurb: 'Body tension, L-sits, dragon flags and hanging leg raises.' },
+  { id: 'core', name: 'Core', color: '#e0b030', blurb: 'Body tension, L-sits, dragon flags, hanging leg raises and the human flag.' },
   { id: 'pull', name: 'Pull', color: '#4fa3e8', blurb: 'Bar work: pull-ups, front and back levers, the muscle-up and one-arm pull-up.' },
   { id: 'legs', name: 'Legs', color: '#7cb342', blurb: 'Squats to pistols and shrimp squats, plus hamstrings.' },
   {
@@ -69,6 +69,8 @@ const DEFAULT_STRESS: Record<BranchId, Stress[]> = {
   legs: ['legs'],
   mobility: [],
 };
+
+const FLAG_POLE = 'A sturdy vertical pole you can wrap your hands around, like a street sign post, a playground pole or stall bars. A pull-up bar won’t work.';
 
 const DEFS: SkillDef[] = [
   // ---------- Push ----------
@@ -676,6 +678,80 @@ const DEFS: SkillDef[] = [
     summary: 'Side body tension for keeping your hips close to the wall.',
     howTo: 'Lie on your side, prop yourself up on one forearm and lift your hips until your body is straight. Hold, then switch sides.',
     cues: ['Elbow under your shoulder', 'Hips high and forward', 'Log your weaker side'],
+  },
+  {
+    id: 'vertical-flag',
+    name: 'Vertical flag',
+    branch: 'core',
+    lane: 3,
+    tier: 4,
+    measure: 'hold',
+    requires: ['side-plank', 'pull-up'],
+    standard: { sets: 3, value: 15 },
+    start: 5,
+    step: 2,
+    restSec: 120,
+    stress: ['pull', 'push', 'core', 'grip'],
+    summary: 'The first human flag step: your body held upside down and vertical next to the pole.',
+    howTo:
+      'Grip a vertical pole with your hands about one and a half shoulder widths apart: top hand overhand, bottom hand turned out with the arm locked straight. Kick your legs up so your body is upside down and vertical beside the pole, and hold. Once that’s solid, try lowering your legs slowly toward horizontal.',
+    cues: ['Pull with the top arm, push hard with the bottom one', 'Bottom elbow locked', 'Legs together, whole body tight'],
+    equipment: FLAG_POLE,
+  },
+  {
+    id: 'tuck-human-flag',
+    name: 'Tuck human flag',
+    branch: 'core',
+    lane: 3,
+    tier: 5,
+    measure: 'hold',
+    requires: ['vertical-flag'],
+    standard: { sets: 3, value: 10 },
+    start: 3,
+    step: 1,
+    restSec: 150,
+    stress: ['pull', 'push', 'core', 'grip'],
+    summary: 'The flag position with your knees tucked, which shortens the lever.',
+    howTo: 'From the vertical flag, lower your body out to the side until your back is level with the floor, with your knees pulled in. Hold.',
+    cues: ['Hips level with your shoulders', 'Bottom arm locked and pushing the pole away', 'Lower slowly from vertical to find the position'],
+    equipment: FLAG_POLE,
+  },
+  {
+    id: 'straddle-human-flag',
+    name: 'Straddle human flag',
+    branch: 'core',
+    lane: 3,
+    tier: 6,
+    measure: 'hold',
+    requires: ['tuck-human-flag'],
+    standard: { sets: 3, value: 8 },
+    start: 3,
+    step: 1,
+    restSec: 150,
+    stress: ['pull', 'push', 'core', 'grip'],
+    summary: 'Both legs straight and spread wide, one higher than the other.',
+    howTo: 'Hold the flag with both legs straight and spread wide, the top leg angled up and the bottom leg down. Bring them closer together as you get stronger.',
+    cues: ['Wider legs are easier', 'Hips stay up, level with the shoulders', 'Point your toes'],
+    equipment: FLAG_POLE,
+  },
+  {
+    id: 'human-flag',
+    name: 'Human flag',
+    branch: 'core',
+    lane: 3,
+    tier: 7,
+    measure: 'hold',
+    milestone: true,
+    requires: ['straddle-human-flag'],
+    standard: { sets: 3, value: 5 },
+    start: 2,
+    step: 1,
+    restSec: 180,
+    stress: ['pull', 'push', 'core', 'grip'],
+    summary: 'Your straight body held level out to the side of a vertical pole.',
+    howTo: 'Hold your straight body level with the floor, sticking out sideways from the pole, legs together.',
+    cues: ['One line from head to toes', 'Push the pole away with the bottom arm', 'Squeeze your glutes and point your toes'],
+    equipment: FLAG_POLE,
   },
   {
     id: 'arch-hold',
@@ -1656,6 +1732,7 @@ export function descendantsOf(id: string): Set<string> {
 
 /** Search terms for skills whose name alone doesn't find good demo videos. */
 const DEMO_QUERIES: Record<string, string> = {
+  'vertical-flag': 'human flag progression vertical flag',
   handstand: 'freestanding handstand hold tutorial',
   'wall-toe-pulls': 'chest to wall handstand toe pulls',
   'explosive-pull-up': 'explosive high pull up tutorial',

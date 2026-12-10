@@ -5,11 +5,13 @@ branch into progressions and skills, and a **daily workout** built from where yo
 climber: it plans around your climbing days and balances all that pulling with pushing, shoulder care and plenty of
 stretching.
 
-Everything is bodyweight. The only equipment is a pull-up bar, plus household things like a chair, a wall or a towel.
+Everything is bodyweight. The only equipment is a pull-up bar (and a vertical pole, like a street sign, for the human
+flag), plus household things like a chair, a wall or a towel.
 
 ## Features
 
-- **Skill tree with 96 skills in six branches:** Push, Balance (handstands), Core, Pull (bar), Legs and Mobility.
+- **Skill tree with 100 skills in six branches:** Push, Balance (handstands), Core (including the human flag), Pull
+  (bar), Legs and Mobility.
   Each skill unlocks when you've mastered what it needs, sometimes from another branch (the tuck front lever needs
   pull-ups *and* the hollow body hold). Tap any skill for a drawing of it, how to do it, form cues, the standard to
   master it, your history, what it needs and what it unlocks.

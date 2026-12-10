@@ -173,6 +173,8 @@ const FOREARM_PLANK: Body = { hand: [91, F], sh: [78, 81], hip: [56.6, 86.1], fo
 const HOLLOW: Body = { hip: [58, 90], sh: [79.3, 84.7], hand: { a: [-10, -10] }, foot: { a: [192, 192] }, toe: 'point', front: -1, arch: 3 };
 const DRAGON: Body = { sh: [72, 90], hip: [56.4, 74.4], foot: { a: [-135, -135] }, hand: [89, 86], elbow: -1, head: [80, 89], front: -1, toe: 'point' };
 const L_SIT: Body = { sh: [52, 64], hip: [52, 86], hand: [52, 90], foot: { a: [-4, -4] }, toe: 'point' };
+/** Seen from the front: the pole on the left, the body sticking out sideways. */
+const FLAG: Body = { sh: [40, 40], sh2: [40, 54], hip: [62, 42], hip2: [62, 52], hand: [25, 19], hand2: [25, 76], foot: { a: [0, 0] }, foot2: { a: [0, 0] } };
 const PULL_TOP: Body = { hand: [62, 14], sh: [57, 18], hip: [55, 40], foot: [53, 74] };
 const FL: Body = { hand: [80, 14], sh: [88.9, 38.4], hip: [66.9, 38.4], foot: { a: [180, 180] }, front: -1, toe: 'point' };
 const BL: Body = { hand: [56, 14], sh: [65.7, 38.1], hip: [43.7, 38.1], foot: { a: [180, 180] }, toe: 'point' };
@@ -296,6 +298,13 @@ export const FIGURES: Record<string, FigureSpec> = {
   },
   'side-plank': { body: { ...FOREARM_PLANK, hand2: { a: [-90, -90] } } },
   'arch-hold': { body: { hip: [58, 90], sh: [79.3, 84.7], hand: { a: [-8, -8] }, foot: { a: [190, 190] }, toe: 'point', arch: -3 } },
+  'vertical-flag': {
+    body: { sh: [36, 58], sh2: [48, 58], hip: [38, 36], hip2: [46, 36], hand: [26, 40], hand2: [28, 74], foot: { a: [-90, -90] }, foot2: { a: [-90, -90] } },
+    wall: 26,
+  },
+  'tuck-human-flag': { body: { ...FLAG, foot: { a: [-10, 160] }, foot2: { a: [10, 200] } }, wall: 25 },
+  'straddle-human-flag': { body: { ...FLAG, foot: { a: [-14, -14] }, foot2: { a: [14, 14] } }, wall: 25 },
+  'human-flag': { body: FLAG, wall: 25 },
 
   // ---------- Pull ----------
   'dead-hang': { body: HANG, bar: [60, 14], floor: false },
