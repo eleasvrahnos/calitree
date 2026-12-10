@@ -61,6 +61,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
         <h3>Your week</h3>
         <ScheduleEditor schedule={s.schedule} onChange={(schedule) => updateSettings({ schedule })} />
         <p className="muted small">{SESSION_LENGTHS}</p>
+        <p className="muted small">Climbing on a different day just once? Tap that day under This week on the home screen instead.</p>
       </section>
 
       <section className="settings-section">

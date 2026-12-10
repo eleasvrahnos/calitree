@@ -48,6 +48,10 @@ You set each weekday as **Train**, **Climb** or **Rest** in Settings, and the se
 45 minutes on training days, 40 the day before climbing, 25 after climbing and 20 on rest days. That's enough to progress
 without wearing you out for the wall.
 
+Climbing on a different day just once? Tap today or a day later this week under **This week** on the home screen and
+pick Train, Climb or Rest. It changes only that date (shown with a dashed ring), and the plans around it follow: the
+day before it skips pulling and grip. If you're skipping your usual climbing day, tap that one too and make it Train or
+Rest. Pick the usual type again to undo a change.
 - **Training days:** a warm-up matched to what's coming, one exercise from each branch that's allowed today, at least one
   stretch from the tree, shoulder care, then a cool-down. Exercises are ordered so skill work and hard holds come first,
   while you're fresh.

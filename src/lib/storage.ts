@@ -1,5 +1,6 @@
 import { createStore, get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
+import { weekday } from './dates';
 import type { DayType, ManualMastery, WorkoutLog } from './progress';
 import type { BranchId } from './skills';
 import type { ActiveWorkout } from './workout';
@@ -10,6 +11,8 @@ export interface Settings {
   theme: Theme;
   /** Seven entries, Sunday first. */
   schedule: DayType[];
+  /** One-off changes to the usual week, by date. */
+  dayChanges: Record<string, DayType>;
   climbDaySession: boolean;
   barOnClimbDays: boolean;
   autoRest: boolean;
@@ -21,6 +24,7 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   schedule: ['rest', 'train', 'climb', 'train', 'climb', 'train', 'train'],
+  dayChanges: {},
   climbDaySession: true,
   barOnClimbDays: false,
   autoRest: true,
@@ -61,6 +65,14 @@ export const getSettings = settingsStore.get;
 export const useSettings = settingsStore.use;
 export function updateSettings(patch: Partial<Settings>) {
   settingsStore.set({ ...settingsStore.get(), ...patch });
+}
+
+/** Sets the day type for one date only. Picking the usual type removes the change; changes before `today` are dropped. */
+export function changeDay(date: string, type: DayType, today: string) {
+  const { schedule, dayChanges } = settingsStore.get();
+  const next = Object.fromEntries(Object.entries(dayChanges).filter(([d]) => d >= today && d !== date));
+  if (type !== schedule[weekday(date)]) next[date] = type;
+  updateSettings({ dayChanges: next });
 }
 
 const activeStore = localStore<ActiveWorkout | null>('ct.active', null);

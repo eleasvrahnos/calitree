@@ -39,10 +39,16 @@ export interface Plan {
   minutes: number;
 }
 
-export interface RoutineInput {
-  date: string;
+/** Your usual week plus one-off changes for single dates. */
+export interface Week {
   /** Seven entries, Sunday first. */
   schedule: DayType[];
+  /** Dates that differ from the usual week, like climbing on a Wednesday instead of a Tuesday. */
+  dayChanges?: Record<string, DayType>;
+}
+
+export interface RoutineInput extends Week {
+  date: string;
   climbDaySession: boolean;
   barOnClimbDays: boolean;
   goals: string[];
@@ -74,37 +80,37 @@ export const SESSION_MINUTES = { train: 45, preClimb: 40, climb: 25, rest: 20 };
 /** The session lengths in words, for the schedule screens. */
 export const SESSION_LENGTHS = `Sessions are about ${SESSION_MINUTES.train} minutes on training days, ${SESSION_MINUTES.preClimb} the day before climbing, ${SESSION_MINUTES.climb} after climbing and ${SESSION_MINUTES.rest} on rest days.`;
 
-export function sessionMinutes(schedule: DayType[], date: string): number {
-  const day = dayTypeOn(schedule, date);
-  if (day === 'train') return isPreClimb(schedule, date) ? SESSION_MINUTES.preClimb : SESSION_MINUTES.train;
+export function sessionMinutes(week: Week, date: string): number {
+  const day = dayTypeOn(week, date);
+  if (day === 'train') return isPreClimb(week, date) ? SESSION_MINUTES.preClimb : SESSION_MINUTES.train;
   return SESSION_MINUTES[day];
 }
 
-export function dayTypeOn(schedule: DayType[], date: string): DayType {
-  return schedule[weekday(date)] ?? 'train';
+export function dayTypeOn(week: Week, date: string): DayType {
+  return week.dayChanges?.[date] ?? week.schedule[weekday(date)] ?? 'train';
 }
 
-export function isPreClimb(schedule: DayType[], date: string): boolean {
-  return dayTypeOn(schedule, addDays(date, 1)) === 'climb';
+export function isPreClimb(week: Week, date: string): boolean {
+  return dayTypeOn(week, addDays(date, 1)) === 'climb';
 }
 
 /** Whether bar and grip work is off for the day: climbing days and the day before. */
-export function noPullOn(schedule: DayType[], date: string, day = dayTypeOn(schedule, date)): boolean {
-  return day === 'climb' || isPreClimb(schedule, date);
+export function noPullOn(week: Week, date: string, day = dayTypeOn(week, date)): boolean {
+  return day === 'climb' || isPreClimb(week, date);
 }
 
 /** The next `count` days with their type, starting at `date`. */
-export function weekAhead(schedule: DayType[], date: string, count = 7) {
+export function weekAhead(week: Week, date: string, count = 7) {
   return Array.from({ length: count }, (_, i) => {
     const d = addDays(date, i);
-    const day = dayTypeOn(schedule, d);
-    return { date: d, day, noPull: noPullOn(schedule, d, day) };
+    const day = dayTypeOn(week, d);
+    return { date: d, day, noPull: noPullOn(week, d, day) };
   });
 }
 
-/** Training days in a week where pulling is allowed. */
+/** Training days in your usual week where pulling is allowed. */
 export function pullDaysPerWeek(schedule: DayType[]): number {
-  return weekAhead(schedule, '2024-01-07').filter((d) => d.day === 'train' && !d.noPull).length;
+  return weekAhead({ schedule }, '2024-01-07').filter((d) => d.day === 'train' && !d.noPull).length;
 }
 
 /** Stresses loaded by hard work logged on `date`. Light maintenance sets don't count. */
@@ -365,11 +371,11 @@ function finish(ctx: Context, base: Pick<Plan, 'title' | 'notes'>, chosen: Candi
     (warmup.length ? (extras.warmupSeconds ?? 0) : 0) +
     (finisher.length ? FINISHER_SECONDS : 0) +
     cool.seconds;
-  const day = dayTypeOn(input.schedule, input.date);
+  const day = dayTypeOn(input, input.date);
   return {
     date: input.date,
     day,
-    preClimb: isPreClimb(input.schedule, input.date),
+    preClimb: isPreClimb(input, input.date),
     ...base,
     warmup,
     items,
@@ -446,7 +452,7 @@ function restDayPlan(ctx: Context): Plan {
 function trainDayPlan(ctx: Context): Plan {
   const { input } = ctx;
   const notes: string[] = [];
-  if (noPullOn(input.schedule, input.date, 'train')) notes.push('You climb tomorrow, so no pulling or grip work today.');
+  if (noPullOn(input, input.date, 'train')) notes.push('You climb tomorrow, so no pulling or grip work today.');
   const yesterday = RECOVERING.filter((s) => stressesOn(input.logs, addDays(input.date, -1)).has(s));
   if (yesterday.length) {
     const names = yesterday.map((s) => STRESS_NAMES[s]).join(' and ');
@@ -503,13 +509,13 @@ function trainDayPlan(ctx: Context): Plan {
 }
 
 export function buildPlan(input: RoutineInput): Plan {
-  const day = dayTypeOn(input.schedule, input.date);
+  const day = dayTypeOn(input, input.date);
   const blocked = new Set<Stress>(RECOVERING.filter((s) => stressesOn(input.logs, addDays(input.date, -1)).has(s)));
-  if (noPullOn(input.schedule, input.date, day)) {
+  if (noPullOn(input, input.date, day)) {
     blocked.add('pull');
     blocked.add('grip');
   }
-  const ctx: Context = { input, minutes: sessionMinutes(input.schedule, input.date), blocked, goalFor: goalMap(input.goals, input.progress) };
+  const ctx: Context = { input, minutes: sessionMinutes(input, input.date), blocked, goalFor: goalMap(input.goals, input.progress) };
   if (day === 'climb') return climbDayPlan(ctx);
   if (day === 'rest') return restDayPlan(ctx);
   return trainDayPlan(ctx);

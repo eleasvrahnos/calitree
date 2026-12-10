@@ -1,8 +1,8 @@
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { WEEKDAYS, WEEKDAYS_SHORT, addDays, dateKey, formatLongDay, weekday } from '../lib/dates';
 import { type DayType, type Progress, goalProgress } from '../lib/progress';
-import { type Drill, type Plan, buildPlan, noPullOn, pullDaysPerWeek } from '../lib/routine';
-import type { Settings, UserData } from '../lib/storage';
+import { type Drill, type Plan, buildPlan, dayTypeOn, noPullOn, pullDaysPerWeek } from '../lib/routine';
+import { type Settings, type UserData, changeDay } from '../lib/storage';
 import { ancestorsOf, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
 import type { ActiveWorkout } from '../lib/workout';
 import Icon, { type IconName } from './Icon';
@@ -66,9 +66,11 @@ function PlanList({ plan, onOpenSkill }: { plan: Plan; onOpenSkill: (id: string)
 }
 
 export default function Today({ data, progress, settings, active, onOpenSkill, onOpenDrill, onStart }: TodayProps) {
+  const [editing, setEditing] = useState<string | null>(null);
   const date = dateKey();
   const input = {
     schedule: settings.schedule,
+    dayChanges: settings.dayChanges,
     climbDaySession: settings.climbDaySession,
     barOnClimbDays: settings.barOnClimbDays,
     goals: data.goals,
@@ -170,23 +172,63 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
       )}
 
       <section className="card">
-        <h2>This week</h2>
+        <div className="section-head">
+          <h2>This week</h2>
+          <span className="muted small">Tap a day to change it</span>
+        </div>
         <div className="week-strip">
           {week.map((d) => {
-            const type = d === date ? plan.day : settings.schedule[weekday(d)];
+            const type = dayTypeOn(input, d);
             const icon = DAY_TYPES.find((t) => t.value === type)!.icon;
             const past = d < date;
-            return (
-              <div key={d} className={`week-day${d === date ? ' today' : ''}${past ? ' past' : ''}`} title={`${WEEKDAYS[weekday(d)]}: ${type}`}>
+            const changed = settings.dayChanges[d] !== undefined;
+            const className = `week-day${d === date ? ' today' : ''}${past ? ' past' : ''}${changed ? ' changed' : ''}${editing === d ? ' editing' : ''}`;
+            const title = `${WEEKDAYS[weekday(d)]}: ${type}${changed ? ` (usually ${settings.schedule[weekday(d)]})` : ''}`;
+            const content = (
+              <>
                 <span className="small">{WEEKDAYS_SHORT[weekday(d)]}</span>
                 <span className={`week-icon type-${type}`}>
                   <Icon name={logged.has(d) ? 'check' : icon} size={16} />
                 </span>
-                <span className="tiny muted">{type === 'train' && noPullOn(settings.schedule, d, type) ? 'no bar' : type}</span>
+                <span className="tiny muted">{type === 'train' && noPullOn(input, d, type) ? 'no bar' : type}</span>
+              </>
+            );
+            return past ? (
+              <div key={d} className={className} title={title}>
+                {content}
               </div>
+            ) : (
+              <button key={d} className={className} title={title} aria-expanded={editing === d} onClick={() => setEditing(editing === d ? null : d)}>
+                {content}
+              </button>
             );
           })}
         </div>
+        {editing && editing >= date && (
+          <div className="day-change">
+            <p className="small">
+              <strong>
+                {WEEKDAYS[weekday(editing)]}
+                {editing === date ? ' (today)' : ''}
+              </strong>{' '}
+              · this date only. Usually {settings.schedule[weekday(editing)]}.
+            </p>
+            <div className="segmented" role="group" aria-label={`Change ${WEEKDAYS[weekday(editing)]}`}>
+              {DAY_TYPES.map((t) => (
+                <button
+                  key={t.value}
+                  className={dayTypeOn(input, editing) === t.value ? 'active' : ''}
+                  onClick={() => {
+                    changeDay(editing, t.value, date);
+                    setEditing(null);
+                  }}
+                >
+                  <Icon name={t.icon} size={16} /> {t.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {pullDays === 0 && settings.schedule.includes('climb') && !settings.barOnClimbDays && (
           <p className="muted small">
             Every training day is the day before a climbing day, so bar skills never come up. Climbing covers your pulling, or turn on

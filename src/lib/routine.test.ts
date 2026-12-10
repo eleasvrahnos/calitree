@@ -100,8 +100,25 @@ describe('buildPlan', () => {
 
   it('keeps each day close to its session length, lighter before climbing', () => {
     const week = [MON, TUE, '2026-03-04', '2026-03-05', FRI, SAT, SUN];
-    for (const d of week) expect(plan(d).minutes, d).toBeLessThanOrEqual(sessionMinutes(SCHEDULE, d) + 5);
-    expect(sessionMinutes(SCHEDULE, MON)).toBeLessThan(sessionMinutes(SCHEDULE, FRI));
+    for (const d of week) expect(plan(d).minutes, d).toBeLessThanOrEqual(sessionMinutes({ schedule: SCHEDULE }, d) + 5);
+    expect(sessionMinutes({ schedule: SCHEDULE }, MON)).toBeLessThan(sessionMinutes({ schedule: SCHEDULE }, FRI));
+  });
+
+  it('follows a one-off change, like climbing Wednesday instead of Tuesday', () => {
+    const WED = '2026-03-04';
+    const dayChanges = { [TUE]: 'train', [WED]: 'climb' } as const;
+    const mon = plan(MON, { dayChanges });
+    expect(mon.preClimb).toBe(false);
+    expect(mon.notes.join(' ')).not.toMatch(/climb tomorrow/);
+    expect(sessionMinutes({ schedule: SCHEDULE, dayChanges }, MON)).toBe(sessionMinutes({ schedule: SCHEDULE }, FRI));
+
+    const tue = plan(TUE, { dayChanges });
+    expect(tue.day).toBe('train');
+    expect(loads(tue, 'pull') || loads(tue, 'grip')).toBe(false);
+    expect(tue.notes.join(' ')).toMatch(/climb tomorrow/);
+
+    expect(plan(WED, { dayChanges }).title).toBe('After climbing');
+    expect(plan('2026-03-11', { dayChanges }).day).toBe('train'); // the next Wednesday is back to normal
   });
 
   it('keeps rest days to mobility and handstand practice', () => {
