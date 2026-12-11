@@ -5,8 +5,9 @@ branch into progressions and skills, and a **daily workout** built from where yo
 climber: it plans around your climbing days and balances all that pulling with pushing, shoulder care and plenty of
 stretching.
 
-Everything is bodyweight. The only equipment is a pull-up bar (and a vertical pole, like a street sign, for the human
-flag), plus household things like a chair, a wall or a towel.
+Everything is bodyweight. Most skills need nothing or a pull-up bar (and a vertical pole, like a street sign, for the
+human flag), plus household things like a chair, a wall or a towel. Some need dip bars or gymnastics rings; see
+**Equipment** below.
 
 ## Features
 
@@ -52,6 +53,14 @@ Climbing on a different day just once? Tap today or a day later this week under 
 pick Train, Climb or Rest. It changes only that date (shown with a dashed ring), and the plans around it follow: the
 day before it skips pulling and grip. If you're skipping your usual climbing day, tap that one too and make it Train or
 Rest. Pick the usual type again to undo a change.
+
+**Equipment:** in Settings, tick what you have every day (a pull-up bar by default) and what your climbing gym has (dip
+bars and rings by default). Climbing days use both, so dips and rings work can come up in the session after you climb.
+Each workout only plans skills you have the equipment for that day, and the home screen lists it ("Equipment today:
+…"). The tree still shows everything: skills you'd only have the gear for at the gym say **Climbing days**, and ones
+you never have the gear for are dimmed. For one day with different equipment, tap that day under **This week** and
+tick what you have; **Use the usual** undoes it.
+
 - **Training days:** a warm-up matched to what's coming, one exercise from each branch that's allowed today, at least one
   stretch from the tree, shoulder care, then a cool-down. Exercises are ordered so skill work and hard holds come first,
   while you're fresh.

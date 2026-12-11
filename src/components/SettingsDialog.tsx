@@ -67,7 +67,8 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
 
       <section className="settings-section">
         <h3>Equipment</h3>
-        <p className="muted small">The tree shows every skill. Workouts only use the equipment you tick here.</p>
+        <p className="muted small">The tree shows every skill. Each workout only uses the equipment you have that day.</p>
+        <h4>Every day</h4>
         {GEAR.map((g) => (
           <Toggle
             key={g.id}
@@ -77,6 +78,17 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
             onChange={(v) => updateSettings({ gear: v ? [...s.gear, g.id] : s.gear.filter((x) => x !== g.id) })}
           />
         ))}
+        <h4>Also on climbing days</h4>
+        <p className="muted small">What your climbing gym has, for the session after you climb.</p>
+        {GEAR.map((g) => (
+          <Toggle
+            key={g.id}
+            label={g.name}
+            checked={s.gymGear.includes(g.id)}
+            onChange={(v) => updateSettings({ gymGear: v ? [...s.gymGear, g.id] : s.gymGear.filter((x) => x !== g.id) })}
+          />
+        ))}
+        <p className="muted small">Different equipment on one day? Tap that day under This week on the home screen.</p>
       </section>
 
       <section className="settings-section">

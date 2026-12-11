@@ -1,7 +1,7 @@
 import { addDays, daysBetween, weekday } from './dates';
 import { findDrill } from './drills';
 import type { DayType, Progress, WorkoutLog } from './progress';
-import { BRANCHES, type BranchId, type Gear, type Skill, type Stress, SKILLS, ancestorsOf, findSkill, getBranch, getSkill, hasGear } from './skills';
+import { BRANCHES, type BranchId, GEAR, type Gear, type Skill, type Stress, SKILLS, ancestorsOf, findSkill, getBranch, getSkill, hasGear } from './skills';
 
 export type Role = 'skill' | 'strength' | 'maintenance' | 'mobility';
 
@@ -35,6 +35,8 @@ export interface Plan {
   finisher: Drill[];
   /** Relaxed stretches at the very end. */
   cooldown: Drill[];
+  /** Equipment the plan assumes you have that day. */
+  gear: Gear[];
   /** Estimated length in minutes. */
   minutes: number;
 }
@@ -45,11 +47,16 @@ export interface Week {
   schedule: DayType[];
   /** Dates that differ from the usual week, like climbing on a Wednesday instead of a Tuesday. */
   dayChanges?: Record<string, DayType>;
+  /** Equipment you have every day. */
+  gear?: Gear[];
+  /** Extra equipment at your climbing gym, added on climbing days. */
+  gymGear?: Gear[];
+  /** The exact equipment for single dates, replacing the two above. */
+  gearChanges?: Record<string, Gear[]>;
 }
 
 export interface RoutineInput extends Week {
   date: string;
-  /** Equipment you have. Skills needing anything else stay in the tree but aren't planned. */
   gear: Gear[];
   climbDaySession: boolean;
   barOnClimbDays: boolean;
@@ -90,6 +97,17 @@ export function sessionMinutes(week: Week, date: string): number {
 
 export function dayTypeOn(week: Week, date: string): DayType {
   return week.dayChanges?.[date] ?? week.schedule[weekday(date)] ?? 'train';
+}
+
+/**
+ * Equipment you have on a date: a one-off change if there is one, otherwise your everyday equipment plus your climbing
+ * gym's on climbing days. Skills needing anything else stay in the tree but aren't planned that day.
+ */
+export function gearOn(week: Week, date: string): Gear[] {
+  const change = week.gearChanges?.[date];
+  if (change) return GEAR.filter((g) => change.includes(g.id)).map((g) => g.id);
+  const have = new Set([...(week.gear ?? []), ...(dayTypeOn(week, date) === 'climb' ? (week.gymGear ?? []) : [])]);
+  return GEAR.filter((g) => have.has(g.id)).map((g) => g.id);
 }
 
 export function isPreClimb(week: Week, date: string): boolean {
@@ -146,6 +164,8 @@ interface Candidate {
 interface Context {
   input: RoutineInput;
   minutes: number;
+  /** Equipment you have today. */
+  gear: Gear[];
   blocked: Set<Stress>;
   /** Goal each skill leads to (only for goals not yet mastered). */
   goalFor: Map<string, string>;
@@ -187,16 +207,16 @@ function roleOf(skill: Skill): Role {
 }
 
 function rankBranch(branch: BranchId, ctx: Context, blocked = ctx.blocked): Skill[] {
-  const { progress, gear } = ctx.input;
-  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'unlocked' && hasGear(s, gear) && !isBlocked(s, blocked)).sort(
+  const { progress } = ctx.input;
+  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'unlocked' && hasGear(s, ctx.gear) && !isBlocked(s, blocked)).sort(
     (a, b) => skillScore(b, ctx) - skillScore(a, ctx) || a.tier - b.tier || a.id.localeCompare(b.id),
   );
 }
 
 /** The hardest mastered skill in a branch, to keep it trained once everything unlocked is mastered. */
 function maintenanceSkill(branch: BranchId, ctx: Context, blocked = ctx.blocked): Skill | undefined {
-  const { progress, gear } = ctx.input;
-  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'mastered' && hasGear(s, gear) && !isBlocked(s, blocked)).sort(
+  const { progress } = ctx.input;
+  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'mastered' && hasGear(s, ctx.gear) && !isBlocked(s, blocked)).sort(
     (a, b) => b.tier - a.tier || a.id.localeCompare(b.id),
   )[0];
 }
@@ -383,6 +403,7 @@ function finish(ctx: Context, base: Pick<Plan, 'title' | 'notes'>, chosen: Candi
     items,
     finisher,
     cooldown: cool.drills,
+    gear: ctx.gear,
     minutes: Math.round(seconds / 60),
   };
 }
@@ -517,7 +538,13 @@ export function buildPlan(input: RoutineInput): Plan {
     blocked.add('pull');
     blocked.add('grip');
   }
-  const ctx: Context = { input, minutes: sessionMinutes(input, input.date), blocked, goalFor: goalMap(input.goals, input.progress) };
+  const ctx: Context = {
+    input,
+    minutes: sessionMinutes(input, input.date),
+    gear: gearOn(input, input.date),
+    blocked,
+    goalFor: goalMap(input.goals, input.progress),
+  };
   if (day === 'climb') return climbDayPlan(ctx);
   if (day === 'rest') return restDayPlan(ctx);
   return trainDayPlan(ctx);

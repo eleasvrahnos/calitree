@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { DayType, WorkoutLog } from './progress';
 import { computeProgress, markMastered } from './progress';
-import { type RoutineInput, buildPlan, pullDaysPerWeek, sessionMinutes } from './routine';
-import { ancestorsOf, findSkill, getSkill } from './skills';
+import { type RoutineInput, buildPlan, gearOn, pullDaysPerWeek, sessionMinutes } from './routine';
+import { type Gear, ancestorsOf, findSkill, getSkill } from './skills';
 import { findDrill } from './drills';
 
 // 2026-03-02 is a Monday. Climbing on Tuesday and Thursday.
@@ -89,6 +89,23 @@ describe('buildPlan', () => {
     for (const d of [MON, TUE, FRI, SAT, SUN]) {
       expect(skills(plan(d, { goals: ['front-lever'], gear: [] })).filter((s) => s.gear.length > 0), d).toEqual([]);
     }
+  });
+
+  it('adds your gym’s equipment on climbing days and follows one-day equipment changes', () => {
+    const week = { schedule: SCHEDULE, gear: ['bar'] as Gear[], gymGear: ['rings', 'dipBars'] as Gear[] };
+    expect(gearOn(week, MON)).toEqual(['bar']);
+    expect(gearOn(week, TUE)).toEqual(['bar', 'dipBars', 'rings']);
+    expect(gearOn({ ...week, dayChanges: { [MON]: 'climb' } }, MON)).toEqual(['bar', 'dipBars', 'rings']);
+    expect(gearOn({ ...week, gearChanges: { [TUE]: ['rings'] } }, TUE)).toEqual(['rings']);
+    expect(gearOn({ ...week, gearChanges: { [TUE]: [] } }, TUE)).toEqual([]);
+
+    // Dips on the way to a rings-dip goal come up after climbing only when the gym has dip bars.
+    const goals = ['rings-dip'];
+    const ids = (p: ReturnType<typeof plan>) => p.items.map((i) => i.skillId);
+    expect(ids(plan(TUE, { goals, gymGear: ['dipBars', 'rings'] }))).toContain('dip');
+    expect(ids(plan(TUE, { goals }))).not.toContain('dip');
+    expect(ids(plan(FRI, { goals }))).not.toContain('dip');
+    expect(ids(plan(FRI, { goals, gearChanges: { [FRI]: ['bar', 'dipBars'] } }))).toContain('dip');
   });
 
   it('rests whatever was trained yesterday', () => {

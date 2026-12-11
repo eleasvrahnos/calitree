@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react';
 import { dateKey, formatDay } from '../lib/dates';
 import { MASTERY_SESSIONS, type Progress, markMastered, unmarkMastered } from '../lib/progress';
 import { type UserData, setGoals, setManual, useSettings } from '../lib/storage';
-import { GEAR, childrenOf, demoQuery, findSkill, formatRest, formatSets, getBranch, getSkill, missingGear, unit } from '../lib/skills';
+import { GEAR, childrenOf, demoQuery, findSkill, formatRest, formatSets, gearAvailability, getBranch, getSkill, missingGear, unit } from '../lib/skills';
 import { figureFor } from '../lib/figures';
 import DemoLink from './DemoLink';
 import Dialog from './Dialog';
@@ -49,7 +49,10 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
   const children = childrenOf(skill.id);
   const u = unit(skill);
   const figure = figureFor(skill.id);
-  const missing = missingGear(skill, settings.gear);
+  const availability = gearAvailability(skill, settings.gear, settings.gymGear);
+  const missing = missingGear(skill, settings.gear)
+    .map((g) => g.short)
+    .join(' and ');
 
   const toggleGoal = () => void setGoals(goal ? data.goals.filter((g) => g !== skill.id) : [...data.goals, skill.id]);
   const markDone = () => void setManual(markMastered(data.manual, skill.id, dateKey()));
@@ -95,10 +98,16 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
         ))}
       </div>
       <p>{skill.summary}</p>
-      {missing.length > 0 && (
+      {availability === 'climbDays' && (
         <p className="muted small">
-          Needs {missing.map((g) => g.short).join(' and ')}, which you haven’t ticked under Settings → Equipment, so it won’t come up
-          in your workouts.
+          Needs {missing}, so it comes up on climbing days, when you have your gym’s equipment. To use it on another day, tap that day
+          under This week on the home screen.
+        </p>
+      )}
+      {availability === 'never' && (
+        <p className="muted small">
+          Needs {missing}, which you haven’t ticked under Settings → Equipment, so it won’t come up in your workouts. To use it on one
+          day, tap that day under This week on the home screen.
         </p>
       )}
       <Figure spec={figure} color={branch.color} label={skill.name} />

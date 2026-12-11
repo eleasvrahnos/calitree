@@ -684,6 +684,26 @@ button.week-day {
   margin: 0;
 }
 
+.gear-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.gear-picks .chip-btn {
+  padding: 5px 11px;
+  font-size: 0.85rem;
+}
+
+.plan-gear {
+  margin: -4px 0 6px;
+}
+
+.settings-section h4 {
+  margin: 12px 0 2px;
+  font-size: 0.9rem;
+}
+
 .week-icon {
   display: grid;
   place-items: center;

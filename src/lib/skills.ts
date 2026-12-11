@@ -1963,6 +1963,12 @@ export function missingGear(skill: Skill, gear: readonly Gear[]) {
   return GEAR.filter((g) => skill.gear.includes(g.id) && !gear.includes(g.id));
 }
 
+/** When your usual equipment lets a skill come up: every day, only on climbing days (gym equipment), or never. */
+export function gearAvailability(skill: Skill, gear: readonly Gear[], gymGear: readonly Gear[]): 'always' | 'climbDays' | 'never' {
+  if (hasGear(skill, gear)) return 'always';
+  return hasGear(skill, [...gear, ...gymGear]) ? 'climbDays' : 'never';
+}
+
 const BY_ID = new Map(SKILLS.map((s) => [s.id, s]));
 
 export function getSkill(id: string): Skill {

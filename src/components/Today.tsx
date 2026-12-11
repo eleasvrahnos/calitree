@@ -1,9 +1,9 @@
 import { type CSSProperties, useState } from 'react';
 import { WEEKDAYS, WEEKDAYS_SHORT, addDays, dateKey, formatLongDay, weekday } from '../lib/dates';
 import { type DayType, type Progress, goalProgress } from '../lib/progress';
-import { type Drill, type Plan, buildPlan, dayTypeOn, noPullOn, pullDaysPerWeek } from '../lib/routine';
-import { type Settings, type UserData, changeDay } from '../lib/storage';
-import { ancestorsOf, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
+import { type Drill, type Plan, type Week, buildPlan, dayTypeOn, gearOn, noPullOn, pullDaysPerWeek } from '../lib/routine';
+import { type Settings, type UserData, changeDay, changeDayGear } from '../lib/storage';
+import { GEAR, type Gear, ancestorsOf, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
 import type { ActiveWorkout } from '../lib/workout';
 import Icon, { type IconName } from './Icon';
 
@@ -65,6 +65,79 @@ function PlanList({ plan, onOpenSkill }: { plan: Plan; onOpenSkill: (id: string)
   );
 }
 
+/** "Equipment today: pull-up bar, dip bars." */
+function gearText(gear: Gear[]): string {
+  const names = GEAR.filter((g) => gear.includes(g.id)).map((g) => g.name.toLowerCase());
+  return names.length ? `Equipment today: ${names.join(', ')}.` : 'No equipment today.';
+}
+
+interface DayEditorProps {
+  date: string;
+  today: string;
+  input: Week;
+  usualType: DayType;
+  onDone: () => void;
+}
+
+/** Changes one date's day type and equipment without touching the usual week. */
+function DayEditor({ date, today, input, usualType, onDone }: DayEditorProps) {
+  const day = WEEKDAYS[weekday(date)];
+  const type = dayTypeOn(input, date);
+  const gear = gearOn(input, date);
+  const usualGear = gearOn({ ...input, gearChanges: undefined }, date);
+  const gearChanged = input.gearChanges?.[date] !== undefined;
+  const setGear = (next: Gear[]) => {
+    const usual = next.length === usualGear.length && next.every((g) => usualGear.includes(g));
+    changeDayGear(date, usual ? null : next, today);
+  };
+
+  return (
+    <div className="day-change">
+      <p className="small">
+        <strong>
+          {day}
+          {date === today ? ' (today)' : ''}
+        </strong>{' '}
+        · this date only. Usually {usualType}.
+      </p>
+      <div className="segmented" role="group" aria-label={`${day}: day type`}>
+        {DAY_TYPES.map((t) => (
+          <button key={t.value} className={type === t.value ? 'active' : ''} onClick={() => changeDay(date, t.value, today)}>
+            <Icon name={t.icon} size={16} /> {t.label}
+          </button>
+        ))}
+      </div>
+      <div className="gear-picks" role="group" aria-label={`${day}: equipment`}>
+        {GEAR.map((g) => {
+          const on = gear.includes(g.id);
+          return (
+            <button key={g.id} className={`chip-btn${on ? ' active' : ''}`} aria-pressed={on} onClick={() => setGear(on ? gear.filter((x) => x !== g.id) : [...gear, g.id])}>
+              {g.name}
+            </button>
+          );
+        })}
+      </div>
+      <p className="muted small">
+        {gearChanged ? (
+          <>
+            Equipment changed for this date.{' '}
+            <button className="link-btn" onClick={() => changeDayGear(date, null, today)}>
+              Use the usual
+            </button>
+          </>
+        ) : type === 'climb' ? (
+          'Climbing day: your everyday equipment plus your gym’s.'
+        ) : (
+          'Your everyday equipment.'
+        )}
+      </p>
+      <button className="btn btn-secondary btn-small" onClick={onDone}>
+        Done
+      </button>
+    </div>
+  );
+}
+
 export default function Today({ data, progress, settings, active, onOpenSkill, onOpenDrill, onStart }: TodayProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const date = dateKey();
@@ -72,6 +145,8 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
     schedule: settings.schedule,
     dayChanges: settings.dayChanges,
     gear: settings.gear,
+    gymGear: settings.gymGear,
+    gearChanges: settings.gearChanges,
     climbDaySession: settings.climbDaySession,
     barOnClimbDays: settings.barOnClimbDays,
     goals: data.goals,
@@ -154,6 +229,7 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
             <h2>Today's workout</h2>
             {plan.items.length > 0 && <span className="muted small">about {plan.minutes} min</span>}
           </div>
+          {plan.items.length > 0 && <p className="muted small plan-gear">{gearText(plan.gear)}</p>}
           <DrillDetails title="Warm-up" noun="drills" drills={plan.warmup} onOpenDrill={onOpenDrill} />
           {plan.items.length ? (
             <PlanList plan={plan} onOpenSkill={onOpenSkill} />
@@ -182,9 +258,9 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
             const type = dayTypeOn(input, d);
             const icon = DAY_TYPES.find((t) => t.value === type)!.icon;
             const past = d < date;
-            const changed = settings.dayChanges[d] !== undefined;
+            const changed = settings.dayChanges[d] !== undefined || settings.gearChanges[d] !== undefined;
             const className = `week-day${d === date ? ' today' : ''}${past ? ' past' : ''}${changed ? ' changed' : ''}${editing === d ? ' editing' : ''}`;
-            const title = `${WEEKDAYS[weekday(d)]}: ${type}${changed ? ` (usually ${settings.schedule[weekday(d)]})` : ''}`;
+            const title = `${WEEKDAYS[weekday(d)]}: ${type}${settings.dayChanges[d] ? ` (usually ${settings.schedule[weekday(d)]})` : ''}${settings.gearChanges[d] ? ', equipment changed' : ''}`;
             const content = (
               <>
                 <span className="small">{WEEKDAYS_SHORT[weekday(d)]}</span>
@@ -206,29 +282,13 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
           })}
         </div>
         {editing && editing >= date && (
-          <div className="day-change">
-            <p className="small">
-              <strong>
-                {WEEKDAYS[weekday(editing)]}
-                {editing === date ? ' (today)' : ''}
-              </strong>{' '}
-              · this date only. Usually {settings.schedule[weekday(editing)]}.
-            </p>
-            <div className="segmented" role="group" aria-label={`Change ${WEEKDAYS[weekday(editing)]}`}>
-              {DAY_TYPES.map((t) => (
-                <button
-                  key={t.value}
-                  className={dayTypeOn(input, editing) === t.value ? 'active' : ''}
-                  onClick={() => {
-                    changeDay(editing, t.value, date);
-                    setEditing(null);
-                  }}
-                >
-                  <Icon name={t.icon} size={16} /> {t.label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <DayEditor
+            date={editing}
+            today={date}
+            input={input}
+            usualType={settings.schedule[weekday(editing)]}
+            onDone={() => setEditing(null)}
+          />
         )}
         {pullDays === 0 && settings.schedule.includes('climb') && !settings.barOnClimbDays && (
           <p className="muted small">

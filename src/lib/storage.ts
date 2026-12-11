@@ -13,8 +13,12 @@ export interface Settings {
   schedule: DayType[];
   /** One-off changes to the usual week, by date. */
   dayChanges: Record<string, DayType>;
-  /** Equipment you have. */
+  /** Equipment you have every day. */
   gear: Gear[];
+  /** Extra equipment at your climbing gym, added on climbing days. */
+  gymGear: Gear[];
+  /** The exact equipment for single dates. */
+  gearChanges: Record<string, Gear[]>;
   climbDaySession: boolean;
   barOnClimbDays: boolean;
   autoRest: boolean;
@@ -28,6 +32,8 @@ export const DEFAULT_SETTINGS: Settings = {
   schedule: ['rest', 'train', 'climb', 'train', 'climb', 'train', 'train'],
   dayChanges: {},
   gear: ['bar'],
+  gymGear: ['dipBars', 'rings'],
+  gearChanges: {},
   climbDaySession: true,
   barOnClimbDays: false,
   autoRest: true,
@@ -76,6 +82,13 @@ export function changeDay(date: string, type: DayType, today: string) {
   const next = Object.fromEntries(Object.entries(dayChanges).filter(([d]) => d >= today && d !== date));
   if (type !== schedule[weekday(date)]) next[date] = type;
   updateSettings({ dayChanges: next });
+}
+
+/** Sets the equipment for one date only, or removes the change with `null`. Changes before `today` are dropped. */
+export function changeDayGear(date: string, gear: Gear[] | null, today: string) {
+  const next = Object.fromEntries(Object.entries(settingsStore.get().gearChanges).filter(([d]) => d >= today && d !== date));
+  if (gear) next[date] = gear;
+  updateSettings({ gearChanges: next });
 }
 
 const activeStore = localStore<ActiveWorkout | null>('ct.active', null);
