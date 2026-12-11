@@ -71,6 +71,7 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
   const input = {
     schedule: settings.schedule,
     dayChanges: settings.dayChanges,
+    gear: settings.gear,
     climbDaySession: settings.climbDaySession,
     barOnClimbDays: settings.barOnClimbDays,
     goals: data.goals,

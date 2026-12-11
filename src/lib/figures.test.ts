@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DRILLS } from './drills';
-import { type Body, FIGURES, solve } from './figures';
-import { SKILLS } from './skills';
+import { AWAITING_DRAWINGS, type Body, FIGURES, solve } from './figures';
+import { SKILLS, findSkill } from './skills';
 
 const points = (b: Body) => {
   const s = solve(b);
@@ -10,7 +10,7 @@ const points = (b: Body) => {
 
 describe('figures', () => {
   it('has a figure for every skill and drill, drawn inside the frame', () => {
-    for (const { id } of [...SKILLS, ...DRILLS]) {
+    for (const { id } of [...SKILLS.filter((s) => !AWAITING_DRAWINGS.has(s.id)), ...DRILLS]) {
       const spec = FIGURES[id];
       expect(spec, id).toBeDefined();
       for (const body of [spec.body, ...(spec.ghosts ?? [])]) {
@@ -21,6 +21,13 @@ describe('figures', () => {
           expect(y, `${id} y`).toBeLessThanOrEqual(101);
         }
       }
+    }
+  });
+
+  it('only lists real skills without a drawing as awaiting one', () => {
+    for (const id of AWAITING_DRAWINGS) {
+      expect(findSkill(id), id).toBeDefined();
+      expect(FIGURES[id], id).toBeUndefined();
     }
   });
 

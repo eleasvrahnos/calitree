@@ -1,7 +1,7 @@
 import { addDays, daysBetween, weekday } from './dates';
 import { findDrill } from './drills';
 import type { DayType, Progress, WorkoutLog } from './progress';
-import { BRANCHES, type BranchId, type Skill, type Stress, SKILLS, ancestorsOf, findSkill, getBranch, getSkill } from './skills';
+import { BRANCHES, type BranchId, type Gear, type Skill, type Stress, SKILLS, ancestorsOf, findSkill, getBranch, getSkill, hasGear } from './skills';
 
 export type Role = 'skill' | 'strength' | 'maintenance' | 'mobility';
 
@@ -49,6 +49,8 @@ export interface Week {
 
 export interface RoutineInput extends Week {
   date: string;
+  /** Equipment you have. Skills needing anything else stay in the tree but aren't planned. */
+  gear: Gear[];
   climbDaySession: boolean;
   barOnClimbDays: boolean;
   goals: string[];
@@ -185,16 +187,16 @@ function roleOf(skill: Skill): Role {
 }
 
 function rankBranch(branch: BranchId, ctx: Context, blocked = ctx.blocked): Skill[] {
-  const { progress } = ctx.input;
-  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'unlocked' && !isBlocked(s, blocked)).sort(
+  const { progress, gear } = ctx.input;
+  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'unlocked' && hasGear(s, gear) && !isBlocked(s, blocked)).sort(
     (a, b) => skillScore(b, ctx) - skillScore(a, ctx) || a.tier - b.tier || a.id.localeCompare(b.id),
   );
 }
 
 /** The hardest mastered skill in a branch, to keep it trained once everything unlocked is mastered. */
 function maintenanceSkill(branch: BranchId, ctx: Context, blocked = ctx.blocked): Skill | undefined {
-  const { progress } = ctx.input;
-  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'mastered' && !isBlocked(s, blocked)).sort(
+  const { progress, gear } = ctx.input;
+  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'mastered' && hasGear(s, gear) && !isBlocked(s, blocked)).sort(
     (a, b) => b.tier - a.tier || a.id.localeCompare(b.id),
   )[0];
 }
@@ -280,7 +282,7 @@ function warmupFor(items: PlanItem[]): Drill[] {
   const drills: Drill[] = [drill('jog', '1 min'), drill('arm-circles', '10 each way'), drill('cat-cow', '8 slow reps')];
   if (has('wrist') || has('push')) drills.push(drill('wrist-prep', '10 each'));
   if (has('push') || has('pull')) drills.push(drill('scap-push-up', '10'));
-  if (skills.some((k) => k.bar)) drills.push(drill('hang-prep', '20 s + 5 reps'));
+  if (skills.some((k) => k.gear.includes('bar'))) drills.push(drill('hang-prep', '20 s + 5 reps'));
   if (has('legs')) drills.push(drill('squat-prep', '30 s'));
   return drills;
 }

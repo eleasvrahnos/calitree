@@ -141,7 +141,7 @@ function ExerciseCard({ ex, index, onChange, onSetDone, onTime, onOpenSkill }: C
 
       <details className="howto">
         <summary>How to</summary>
-        {figure && <Figure spec={figure} color={getBranch(skill.branch).color} label={skill.name} small />}
+        <Figure spec={figure} color={getBranch(skill.branch).color} label={skill.name} small />
         <p>{skill.howTo}</p>
         <ul className="cues">
           {skill.cues.map((c) => (

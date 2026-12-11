@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { dateKey } from '../lib/dates';
 import { SESSION_LENGTHS } from '../lib/routine';
+import { GEAR } from '../lib/skills';
 import { type Theme, makeBackup, resetData, restoreBackup, updateSettings, useSettings } from '../lib/storage';
 import Dialog from './Dialog';
 import Icon from './Icon';
@@ -62,6 +63,20 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
         <ScheduleEditor schedule={s.schedule} onChange={(schedule) => updateSettings({ schedule })} />
         <p className="muted small">{SESSION_LENGTHS}</p>
         <p className="muted small">Climbing on a different day just once? Tap that day under This week on the home screen instead.</p>
+      </section>
+
+      <section className="settings-section">
+        <h3>Equipment</h3>
+        <p className="muted small">The tree shows every skill. Workouts only use the equipment you tick here.</p>
+        {GEAR.map((g) => (
+          <Toggle
+            key={g.id}
+            label={g.name}
+            help={g.help}
+            checked={s.gear.includes(g.id)}
+            onChange={(v) => updateSettings({ gear: v ? [...s.gear, g.id] : s.gear.filter((x) => x !== g.id) })}
+          />
+        ))}
       </section>
 
       <section className="settings-section">

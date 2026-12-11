@@ -923,6 +923,10 @@ button.week-day {
   color: var(--muted);
 }
 
+.node.no-gear {
+  opacity: 0.55;
+}
+
 .node-needs .met {
   color: var(--good);
 }
@@ -1709,6 +1713,19 @@ button.week-day {
 .fig-floor {
   stroke: var(--border);
   stroke-width: 1.5;
+}
+
+.fig-placeholder-frame {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.fig-placeholder-text {
+  fill: var(--muted);
+  font-size: 7px;
+  font-family: inherit;
 }
 
 .fig-prop-line {

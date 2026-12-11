@@ -24,6 +24,7 @@ function plan(date: string, extra: Partial<RoutineInput> = {}) {
   return buildPlan({
     date,
     schedule: SCHEDULE,
+    gear: ['bar'],
     climbDaySession: true,
     barOnClimbDays: false,
     goals: [],
@@ -81,6 +82,13 @@ describe('buildPlan', () => {
     const p = plan(FRI, { goals: ['front-lever'] });
     expect(p.items.map((i) => i.skillId)).toContain('tuck-front-lever');
     expect(p.items.find((i) => i.skillId === 'tuck-front-lever')!.reason).toBe('On the way to Front lever');
+  });
+
+  it('only plans skills you have the equipment for', () => {
+    expect(skills(plan(FRI, { goals: ['front-lever'] })).some((s) => s.gear.includes('bar'))).toBe(true);
+    for (const d of [MON, TUE, FRI, SAT, SUN]) {
+      expect(skills(plan(d, { goals: ['front-lever'], gear: [] })).filter((s) => s.gear.length > 0), d).toEqual([]);
+    }
   });
 
   it('rests whatever was trained yesterday', () => {

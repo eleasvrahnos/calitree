@@ -146,7 +146,9 @@ export default function App() {
                 onStart={start}
               />
             )}
-            {route === 'tree' && <TreeView progress={progress} goals={data.goals} branch={settings.treeBranch} onOpenSkill={setSkillId} />}
+            {route === 'tree' && (
+              <TreeView progress={progress} goals={data.goals} gear={settings.gear} branch={settings.treeBranch} onOpenSkill={setSkillId} />
+            )}
             {route === 'history' && <History logs={data.logs} onOpenSkill={setSkillId} />}
             {route === 'workout' && active && (
               <Workout

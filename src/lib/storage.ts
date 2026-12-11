@@ -2,7 +2,7 @@ import { createStore, get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
 import { weekday } from './dates';
 import type { DayType, ManualMastery, WorkoutLog } from './progress';
-import type { BranchId } from './skills';
+import type { BranchId, Gear } from './skills';
 import type { ActiveWorkout } from './workout';
 
 export type Theme = 'system' | 'dark' | 'light';
@@ -13,6 +13,8 @@ export interface Settings {
   schedule: DayType[];
   /** One-off changes to the usual week, by date. */
   dayChanges: Record<string, DayType>;
+  /** Equipment you have. */
+  gear: Gear[];
   climbDaySession: boolean;
   barOnClimbDays: boolean;
   autoRest: boolean;
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   schedule: ['rest', 'train', 'climb', 'train', 'climb', 'train', 'train'],
   dayChanges: {},
+  gear: ['bar'],
   climbDaySession: true,
   barOnClimbDays: false,
   autoRest: true,

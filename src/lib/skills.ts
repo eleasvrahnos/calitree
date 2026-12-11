@@ -5,6 +5,14 @@ export type Measure = 'reps' | 'hold';
  * Grip matters around climbing days. Wrist-only and stretching work can be done daily.
  */
 export type Stress = 'push' | 'pull' | 'core' | 'legs' | 'grip' | 'wrist';
+/** Equipment beyond the floor. The tree shows every skill; workouts only plan skills you have the gear for. */
+export type Gear = 'bar' | 'dipBars' | 'rings';
+
+export const GEAR: { id: Gear; name: string; short: string; help: string }[] = [
+  { id: 'bar', name: 'Pull-up bar', short: 'a bar', help: 'A doorway, wall-mounted or playground bar.' },
+  { id: 'dipBars', name: 'Dip bars', short: 'dip bars', help: 'Parallel bars, a dip station, or two sturdy chairs back to back.' },
+  { id: 'rings', name: 'Gymnastics rings', short: 'rings', help: 'Hung from a bar, beam or tree branch.' },
+];
 
 export interface Branch {
   id: BranchId;
@@ -38,8 +46,8 @@ export interface Skill {
   measure: Measure;
   /** Reps or seconds are per side (log your weaker side). */
   perSide?: boolean;
-  /** Needs a pull-up bar. */
-  bar?: boolean;
+  /** Equipment it needs beyond the floor. */
+  gear: Gear[];
   /** Skills that must be mastered before this one unlocks. */
   requires: string[];
   /** Mastered after `sets` sets of at least `value` reps or seconds. */
@@ -59,7 +67,9 @@ export interface Skill {
   equipment?: string;
 }
 
-type SkillDef = Omit<Skill, 'requires' | 'stress' | 'step' | 'restSec'> & Partial<Pick<Skill, 'requires' | 'stress' | 'step' | 'restSec'>>;
+/** Lane and tier can be left out: the skill is then placed just below its prerequisites (see `place`). */
+type SkillDef = Omit<Skill, 'requires' | 'stress' | 'step' | 'restSec' | 'gear' | 'lane' | 'tier'> &
+  Partial<Pick<Skill, 'requires' | 'stress' | 'step' | 'restSec' | 'gear' | 'lane' | 'tier'>>;
 
 const DEFAULT_STRESS: Record<BranchId, Stress[]> = {
   push: ['push', 'wrist'],
@@ -94,7 +104,7 @@ const DEFS: SkillDef[] = [
     lane: 0,
     tier: 1,
     measure: 'reps',
-    requires: ['incline-push-up'],
+    requires: ['incline-push-up', 'knee-push-up'],
     standard: { sets: 3, value: 15 },
     start: 8,
     summary: 'The foundation of every pushing skill, and the main antagonist exercise for climbers.',
@@ -105,7 +115,7 @@ const DEFS: SkillDef[] = [
     id: 'diamond-push-up',
     name: 'Diamond push-up',
     branch: 'push',
-    lane: 0,
+    lane: 2,
     tier: 2,
     measure: 'reps',
     requires: ['push-up'],
@@ -123,7 +133,7 @@ const DEFS: SkillDef[] = [
     tier: 4,
     measure: 'reps',
     perSide: true,
-    requires: ['diamond-push-up'],
+    requires: ['wide-push-up'],
     standard: { sets: 3, value: 8 },
     start: 3,
     summary: 'Most of your weight on one arm while the other one only helps.',
@@ -247,7 +257,7 @@ const DEFS: SkillDef[] = [
     lane: 2,
     tier: 3,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     requires: ['diamond-push-up'],
     standard: { sets: 3, value: 10 },
     start: 3,
@@ -605,7 +615,7 @@ const DEFS: SkillDef[] = [
     lane: 2,
     tier: 2,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     requires: ['dead-hang'],
     standard: { sets: 3, value: 12 },
     start: 8,
@@ -621,7 +631,7 @@ const DEFS: SkillDef[] = [
     lane: 2,
     tier: 3,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     requires: ['hanging-knee-raise', 'hollow-hold'],
     standard: { sets: 3, value: 10 },
     start: 5,
@@ -637,7 +647,7 @@ const DEFS: SkillDef[] = [
     lane: 2,
     tier: 4,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     requires: ['hanging-leg-raise'],
     standard: { sets: 3, value: 10 },
     start: 4,
@@ -653,7 +663,7 @@ const DEFS: SkillDef[] = [
     lane: 2,
     tier: 6,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     perSide: true,
     milestone: true,
     requires: ['toes-to-bar'],
@@ -775,7 +785,7 @@ const DEFS: SkillDef[] = [
     lane: 0,
     tier: 0,
     measure: 'hold',
-    bar: true,
+    gear: ['bar'],
     standard: { sets: 3, value: 45 },
     start: 20,
     summary: 'Grip and shoulder endurance.',
@@ -789,7 +799,7 @@ const DEFS: SkillDef[] = [
     lane: 0,
     tier: 1,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     requires: ['dead-hang'],
     standard: { sets: 3, value: 10 },
     start: 6,
@@ -804,7 +814,7 @@ const DEFS: SkillDef[] = [
     lane: 0,
     tier: 2,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     requires: ['scap-pull'],
     standard: { sets: 3, value: 6 },
     start: 3,
@@ -819,7 +829,7 @@ const DEFS: SkillDef[] = [
     lane: 0,
     tier: 3,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     requires: ['negative-pull-up'],
     standard: { sets: 3, value: 10 },
     start: 4,
@@ -834,7 +844,7 @@ const DEFS: SkillDef[] = [
     lane: 0,
     tier: 5,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     perSide: true,
     requires: ['pull-up'],
     standard: { sets: 3, value: 5 },
@@ -851,7 +861,7 @@ const DEFS: SkillDef[] = [
     lane: 0,
     tier: 6,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     perSide: true,
     requires: ['archer-pull-up'],
     standard: { sets: 3, value: 3 },
@@ -868,7 +878,7 @@ const DEFS: SkillDef[] = [
     lane: 0,
     tier: 8,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     perSide: true,
     milestone: true,
     requires: ['one-arm-pull-up-negative'],
@@ -886,7 +896,7 @@ const DEFS: SkillDef[] = [
     lane: 1,
     tier: 4,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     requires: ['pull-up'],
     standard: { sets: 3, value: 8 },
     start: 3,
@@ -901,7 +911,7 @@ const DEFS: SkillDef[] = [
     lane: 1,
     tier: 5,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     requires: ['chest-to-bar-pull-up'],
     standard: { sets: 3, value: 5 },
     start: 2,
@@ -917,7 +927,7 @@ const DEFS: SkillDef[] = [
     lane: 1,
     tier: 6,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     requires: ['explosive-pull-up', 'straight-bar-dip'],
     standard: { sets: 3, value: 4 },
     start: 2,
@@ -935,7 +945,7 @@ const DEFS: SkillDef[] = [
     lane: 1,
     tier: 7,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     milestone: true,
     requires: ['muscle-up-negative'],
     standard: { sets: 3, value: 3 },
@@ -954,7 +964,7 @@ const DEFS: SkillDef[] = [
     lane: 2,
     tier: 4,
     measure: 'hold',
-    bar: true,
+    gear: ['bar'],
     requires: ['pull-up', 'hollow-hold'],
     standard: { sets: 3, value: 15 },
     start: 8,
@@ -972,7 +982,7 @@ const DEFS: SkillDef[] = [
     lane: 2,
     tier: 5,
     measure: 'hold',
-    bar: true,
+    gear: ['bar'],
     requires: ['tuck-front-lever'],
     standard: { sets: 3, value: 12 },
     start: 6,
@@ -990,7 +1000,7 @@ const DEFS: SkillDef[] = [
     lane: 2,
     tier: 6,
     measure: 'hold',
-    bar: true,
+    gear: ['bar'],
     perSide: true,
     requires: ['advanced-tuck-front-lever'],
     standard: { sets: 3, value: 10 },
@@ -1009,7 +1019,7 @@ const DEFS: SkillDef[] = [
     lane: 2,
     tier: 7,
     measure: 'hold',
-    bar: true,
+    gear: ['bar'],
     requires: ['one-leg-front-lever'],
     standard: { sets: 3, value: 8 },
     start: 3,
@@ -1027,7 +1037,7 @@ const DEFS: SkillDef[] = [
     lane: 2,
     tier: 8,
     measure: 'hold',
-    bar: true,
+    gear: ['bar'],
     milestone: true,
     requires: ['straddle-front-lever'],
     standard: { sets: 3, value: 6 },
@@ -1046,7 +1056,7 @@ const DEFS: SkillDef[] = [
     lane: 3,
     tier: 3,
     measure: 'reps',
-    bar: true,
+    gear: ['bar'],
     requires: ['hanging-knee-raise'],
     standard: { sets: 3, value: 5 },
     start: 2,
@@ -1062,7 +1072,7 @@ const DEFS: SkillDef[] = [
     lane: 3,
     tier: 4,
     measure: 'hold',
-    bar: true,
+    gear: ['bar'],
     requires: ['skin-the-cat', 'arch-hold'],
     standard: { sets: 3, value: 15 },
     start: 8,
@@ -1080,7 +1090,7 @@ const DEFS: SkillDef[] = [
     lane: 3,
     tier: 6,
     measure: 'hold',
-    bar: true,
+    gear: ['bar'],
     requires: ['tuck-back-lever'],
     standard: { sets: 3, value: 10 },
     start: 4,
@@ -1098,7 +1108,7 @@ const DEFS: SkillDef[] = [
     lane: 3,
     tier: 7,
     measure: 'hold',
-    bar: true,
+    gear: ['bar'],
     milestone: true,
     requires: ['straddle-back-lever'],
     standard: { sets: 3, value: 8 },
@@ -1681,15 +1691,277 @@ const DEFS: SkillDef[] = [
     howTo: 'Face a wall with one foot a few centimetres from it. Keeping that heel down, bend the knee toward the wall and hold where you feel the calf and ankle stretch. Move the foot back as it gets easier.',
     cues: ['Heel stays down', 'Knee tracks over your toes', 'Hands on the wall for balance'],
   },
+
+  // ======================================================================================================
+  // Added from the larger skill list. Lanes are mostly left to `place`; tiers are set by difficulty.
+  // ======================================================================================================
+
+  // ---------- Push: push-up variations ----------
+  {
+    id: 'knee-push-up',
+    name: 'Knee push-up',
+    branch: 'push',
+    lane: 1,
+    tier: 0,
+    measure: 'reps',
+    standard: { sets: 3, value: 15 },
+    start: 8,
+    summary: 'A push-up from your knees. The other first step toward full push-ups.',
+    howTo: 'Kneel with your hands a little wider than your shoulders and walk them forward until your body is straight from head to knees. Lower your chest to a fist from the floor and press back up.',
+    cues: ['Straight line from head to knees, no bend at the hips', 'Elbows 30–45° from your sides', 'Full range on every rep'],
+  },
+  {
+    id: 'wide-push-up',
+    name: 'Wide push-up',
+    branch: 'push',
+    lane: 0,
+    tier: 2,
+    measure: 'reps',
+    requires: ['push-up'],
+    standard: { sets: 3, value: 15 },
+    start: 8,
+    summary: 'Hands wide for more chest and a longer range. A step toward archer push-ups.',
+    howTo: 'Set your hands about one and a half shoulder widths apart, fingers turned slightly out. Lower your chest between your hands and press back up.',
+    cues: ['Keep your elbows under your wrists at the bottom', 'Body rigid', 'Don’t go so wide that your shoulders pinch'],
+  },
+  {
+    id: 'sphinx-push-up',
+    name: 'Sphinx push-up',
+    branch: 'push',
+    lane: 3,
+    tier: 3,
+    measure: 'reps',
+    requires: ['diamond-push-up'],
+    standard: { sets: 3, value: 10 },
+    start: 4,
+    summary: 'Press from your forearms up to your hands. Heavy triceps work for dips and handstand push-ups.',
+    howTo: 'Start in a forearm plank with your hands flat in front of you. Push through your palms to straighten your arms until you are in a high plank, then lower back down to your forearms with control.',
+    cues: ['Hips stay level the whole time', 'Push through the heels of your hands', 'Start with your feet wider or your knees down if it’s too hard'],
+  },
+  {
+    id: 'russian-push-up',
+    name: 'Russian push-up',
+    branch: 'push',
+    lane: 3,
+    tier: 4,
+    measure: 'reps',
+    requires: ['sphinx-push-up'],
+    standard: { sets: 3, value: 8 },
+    start: 3,
+    summary: 'A push-up that drops onto your forearms at the bottom and presses back out.',
+    howTo: 'Lower into a push-up, then keep going back onto your forearms so your elbows rest on the floor. Rock forward onto your hands, press back to the bottom of a push-up and push all the way up.',
+    cues: ['Shift your weight back as your forearms land', 'Smooth, no bouncing off the elbows', 'Body stays straight'],
+  },
+  {
+    id: 'clap-push-up',
+    name: 'Clap push-up',
+    branch: 'push',
+    lane: 4,
+    tier: 3,
+    measure: 'reps',
+    requires: ['push-up'],
+    standard: { sets: 3, value: 8 },
+    start: 3,
+    summary: 'An explosive push-up with a clap. Builds pushing power.',
+    howTo: 'Lower into a push-up, then press so hard that your hands leave the floor. Clap once and catch yourself with soft elbows, flowing into the next rep.',
+    cues: ['Explode from the bottom', 'Land with bent elbows, not locked', 'Stop the set when the push gets slow'],
+  },
+  {
+    id: 'behind-back-clap-push-up',
+    name: 'Behind-the-back clap push-up',
+    branch: 'push',
+    lane: 4,
+    tier: 5,
+    measure: 'reps',
+    requires: ['clap-push-up'],
+    standard: { sets: 3, value: 3 },
+    start: 1,
+    summary: 'A push-up so explosive your whole body leaves the floor and you clap behind your back.',
+    howTo: 'Lower into a push-up and explode with your arms and hips together so your hands and feet leave the floor. Clap behind your lower back and bring your hands back under you to land.',
+    cues: ['Drive your hips up with the push', 'Get your hands back early', 'Practise on a soft surface'],
+  },
+
+  // ---------- Push: dips ----------
+  {
+    id: 'dip',
+    name: 'Dip',
+    branch: 'push',
+    lane: 5,
+    tier: 3,
+    measure: 'reps',
+    gear: ['dipBars'],
+    requires: ['push-up'],
+    standard: { sets: 3, value: 12 },
+    start: 5,
+    stress: ['push'],
+    summary: 'The basic bodyweight press on parallel bars. Chest, shoulders and triceps.',
+    howTo: 'Support yourself on straight arms between the bars. Lean slightly forward and lower until your shoulders are just below your elbows, then press back up to straight arms.',
+    cues: ['Shoulders down, away from your ears', 'Elbows track back, not out', 'Lock out at the top'],
+  },
+  {
+    id: 'rings-dip',
+    name: 'Rings dip',
+    branch: 'push',
+    lane: 5,
+    tier: 4,
+    measure: 'reps',
+    gear: ['rings'],
+    requires: ['dip'],
+    standard: { sets: 3, value: 10 },
+    start: 3,
+    stress: ['push'],
+    summary: 'A dip on unstable rings, which makes every part of the press harder.',
+    howTo: 'Support yourself on the rings with straight arms, rings close to your sides. Lower until your shoulders are below your elbows, keeping the rings tight to your body, then press back up and turn the rings out slightly at the top.',
+    cues: ['Rings stay close to your body', 'Control the wobble before each rep', 'Turn the rings out at the top'],
+  },
+  {
+    id: 'bulgarian-dip',
+    name: 'Bulgarian dip',
+    branch: 'push',
+    lane: 5,
+    tier: 6,
+    measure: 'reps',
+    gear: ['rings'],
+    requires: ['rings-dip'],
+    standard: { sets: 3, value: 6 },
+    start: 2,
+    stress: ['push'],
+    summary: 'A rings dip where the rings travel out wide at the bottom for a deep chest stretch.',
+    howTo: 'From support on the rings, lower down while letting the rings move out to your sides, so your hands end up wider than your shoulders and below your chest. Press back up, bringing the rings in to your sides.',
+    cues: ['Go only as deep as your shoulders allow', 'Slow on the way down', 'Squeeze the rings together on the way up'],
+  },
+  {
+    id: 'korean-dip',
+    name: 'Korean dip',
+    branch: 'push',
+    lane: 2,
+    tier: 5,
+    measure: 'reps',
+    gear: ['bar'],
+    requires: ['straight-bar-dip'],
+    standard: { sets: 3, value: 6 },
+    start: 2,
+    stress: ['push'],
+    summary: 'A dip on a straight bar behind your back. Builds the strength to come out of a back lever or hefesto.',
+    howTo: 'Hold a waist-height bar behind you with an overhand grip and support yourself on straight arms with your body in front of the bar. Lower your body by bending your elbows until your shoulders are well below the bar, then press back up.',
+    cues: ['Lean your chest forward as you go down', 'Shoulders stay packed', 'Build depth slowly; it stretches the front of the shoulders'],
+  },
+  {
+    id: 'clap-dip',
+    name: 'Clap dip',
+    branch: 'push',
+    lane: 7,
+    tier: 5,
+    measure: 'reps',
+    gear: ['dipBars'],
+    requires: ['dip'],
+    standard: { sets: 3, value: 5 },
+    start: 2,
+    stress: ['push'],
+    summary: 'An explosive dip where your hands leave the bars at the top.',
+    howTo: 'Lower into a dip, then press so hard that your hands leave the bars. Clap in front of your chest and catch the bars again with soft elbows.',
+    cues: ['Explode from the bottom', 'Keep your hands over the bars', 'Catch with bent elbows'],
+  },
+  {
+    id: 'russian-dip',
+    name: 'Russian dip',
+    branch: 'push',
+    lane: 8,
+    tier: 5,
+    measure: 'reps',
+    gear: ['dipBars'],
+    requires: ['dip'],
+    standard: { sets: 3, value: 6 },
+    start: 2,
+    stress: ['push'],
+    summary: 'A dip that drops onto your forearms at the bottom and presses back out.',
+    howTo: 'Lower into a dip and keep going until your forearms rest along the bars. Press back up onto your hands to the bottom of a dip, then push all the way to straight arms.',
+    cues: ['Lower onto your forearms with control', 'Lean forward as you come off the forearms', 'Lock out at the top'],
+  },
+  {
+    id: 'impossible-dip',
+    name: 'Impossible dip',
+    branch: 'push',
+    lane: 8,
+    tier: 7,
+    measure: 'reps',
+    gear: ['dipBars'],
+    requires: ['russian-dip'],
+    standard: { sets: 3, value: 3 },
+    start: 1,
+    stress: ['push'],
+    restSec: 120,
+    summary: 'A dip done from your forearms all the way to straight arms, with your elbows staying low.',
+    howTo: 'Start resting on your forearms on the bars with your body upright. Press your forearms off the bars and push all the way up to straight arms without first dropping into a normal dip, then lower back to your forearms.',
+    cues: ['Keep your body upright', 'Push through the heels of your hands', 'Expect to need months of Russian dips first'],
+  },
+  {
+    id: 'one-arm-dip',
+    name: 'One-arm dip',
+    branch: 'push',
+    lane: 6,
+    tier: 8,
+    measure: 'reps',
+    gear: ['dipBars'],
+    requires: ['dip'],
+    perSide: true,
+    milestone: true,
+    standard: { sets: 3, value: 3 },
+    start: 1,
+    stress: ['push'],
+    restSec: 150,
+    summary: 'A dip on one arm, with your body angled over the bar.',
+    howTo: 'Support yourself on one bar with one straight arm, leaning your body over that bar for balance. Lower until your elbow is bent about 90° and press back up.',
+    cues: ['Lean over the working arm', 'Free hand off the bar', 'Start with partial range'],
+  },
 ];
 
-export const SKILLS: Skill[] = DEFS.map((d) => ({
+/**
+ * Gives skills without a lane or tier a spot: one tier below their lowest prerequisite, in the lane of their first
+ * prerequisite from the same branch if it's free, otherwise the nearest free lane. Prerequisites must come earlier in
+ * the list.
+ */
+function place(defs: SkillDef[]): (SkillDef & { lane: number; tier: number })[] {
+  type Spot = { branch: BranchId; lane: number; tier: number };
+  const fixed = (d: SkillDef): d is SkillDef & Spot => d.lane !== undefined && d.tier !== undefined;
+  const placed = new Map<string, Spot>(defs.filter(fixed).map((d) => [d.id, d]));
+  const taken = new Set(defs.filter(fixed).map((d) => `${d.branch}/${d.lane}/${d.tier}`));
+  return defs.map((d) => {
+    if (fixed(d)) return d;
+    const parents = (d.requires ?? []).map((r) => {
+      const p = placed.get(r);
+      if (!p) throw new Error(`${d.id} requires ${r}, which must be listed before it`);
+      return p;
+    });
+    const tier = d.tier ?? Math.max(-1, ...parents.map((p) => p.tier)) + 1;
+    const preferred = d.lane ?? parents.find((p) => p.branch === d.branch)?.lane ?? 0;
+    const free = (l: number) => l >= 0 && !taken.has(`${d.branch}/${l}/${tier}`);
+    let lane = preferred;
+    for (let i = 0; !free(lane); i++) lane = [preferred + i + 1, preferred - i - 1].find(free) ?? lane;
+    taken.add(`${d.branch}/${lane}/${tier}`);
+    placed.set(d.id, { branch: d.branch, lane, tier });
+    return { ...d, lane, tier };
+  });
+}
+
+export const SKILLS: Skill[] = place(DEFS).map((d) => ({
   ...d,
   requires: d.requires ?? [],
+  gear: d.gear ?? [],
   stress: d.stress ?? DEFAULT_STRESS[d.branch],
   step: d.step ?? (d.measure === 'hold' ? 5 : 1),
   restSec: d.restSec ?? (d.branch === 'mobility' ? 30 : 90),
 }));
+
+/** Whether you have everything the skill needs. */
+export function hasGear(skill: Skill, gear: readonly Gear[]): boolean {
+  return skill.gear.every((g) => gear.includes(g));
+}
+
+/** The equipment a skill needs that you haven't got. */
+export function missingGear(skill: Skill, gear: readonly Gear[]) {
+  return GEAR.filter((g) => skill.gear.includes(g.id) && !gear.includes(g.id));
+}
 
 const BY_ID = new Map(SKILLS.map((s) => [s.id, s]));
 

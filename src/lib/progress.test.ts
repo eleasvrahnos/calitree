@@ -49,7 +49,7 @@ describe('nextTarget', () => {
 
 describe('computeProgress', () => {
   it('masters a skill after two sessions in a row at the standard, then unlocks what it leads to', () => {
-    const manual = markMastered({}, 'incline-push-up', '2026-01-01');
+    const manual = markMastered(markMastered({}, 'incline-push-up', '2026-01-01'), 'knee-push-up', '2026-01-01');
     const first = log('2026-01-02', ex('push-up', [15, 15, 15], 15));
     const miss = log('2026-01-04', ex('push-up', [15, 14, 12], 15));
     const again = log('2026-01-06', ex('push-up', [16, 15, 15], 15));

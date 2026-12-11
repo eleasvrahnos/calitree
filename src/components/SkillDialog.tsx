@@ -1,8 +1,8 @@
 import type { CSSProperties } from 'react';
 import { dateKey, formatDay } from '../lib/dates';
 import { MASTERY_SESSIONS, type Progress, markMastered, unmarkMastered } from '../lib/progress';
-import { type UserData, setGoals, setManual } from '../lib/storage';
-import { childrenOf, demoQuery, findSkill, formatRest, formatSets, getBranch, getSkill, unit } from '../lib/skills';
+import { type UserData, setGoals, setManual, useSettings } from '../lib/storage';
+import { GEAR, childrenOf, demoQuery, findSkill, formatRest, formatSets, getBranch, getSkill, missingGear, unit } from '../lib/skills';
 import { figureFor } from '../lib/figures';
 import DemoLink from './DemoLink';
 import Dialog from './Dialog';
@@ -34,6 +34,7 @@ function SkillLink({ id, progress, onOpenSkill }: { id: string; progress: Progre
 }
 
 export default function SkillDialog({ skillId, progress, data, onClose, onOpenSkill }: SkillDialogProps) {
+  const settings = useSettings();
   const skill = skillId ? findSkill(skillId) : undefined;
   if (!skill) return <Dialog open={false} title="" onClose={onClose}>{null}</Dialog>;
 
@@ -48,6 +49,7 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
   const children = childrenOf(skill.id);
   const u = unit(skill);
   const figure = figureFor(skill.id);
+  const missing = missingGear(skill, settings.gear);
 
   const toggleGoal = () => void setGoals(goal ? data.goals.filter((g) => g !== skill.id) : [...data.goals, skill.id]);
   const markDone = () => void setManual(markMastered(data.manual, skill.id, dateKey()));
@@ -86,10 +88,20 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
             <Icon name="trophy" size={12} /> Milestone
           </span>
         )}
-        {skill.bar && <span className="chip">Pull-up bar</span>}
+        {GEAR.filter((g) => skill.gear.includes(g.id)).map((g) => (
+          <span key={g.id} className="chip">
+            {g.name}
+          </span>
+        ))}
       </div>
       <p>{skill.summary}</p>
-      {figure && <Figure spec={figure} color={branch.color} label={skill.name} />}
+      {missing.length > 0 && (
+        <p className="muted small">
+          Needs {missing.map((g) => g.short).join(' and ')}, which you haven’t ticked under Settings → Equipment, so it won’t come up
+          in your workouts.
+        </p>
+      )}
+      <Figure spec={figure} color={branch.color} label={skill.name} />
 
       <h3>How to</h3>
       <p>{skill.howTo}</p>

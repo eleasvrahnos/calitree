@@ -571,6 +571,25 @@ function nordic(): FigureSpec {
   };
 }
 
+/** Skills that don't have a drawing yet. They show a placeholder; remove an id here when its drawing is added. */
+export const AWAITING_DRAWINGS = new Set<string>([
+  // Push
+  'knee-push-up',
+  'wide-push-up',
+  'sphinx-push-up',
+  'russian-push-up',
+  'clap-push-up',
+  'behind-back-clap-push-up',
+  'dip',
+  'rings-dip',
+  'bulgarian-dip',
+  'korean-dip',
+  'clap-dip',
+  'russian-dip',
+  'impossible-dip',
+  'one-arm-dip',
+]);
+
 export function figureFor(id: string): FigureSpec | undefined {
   return FIGURES[id];
 }

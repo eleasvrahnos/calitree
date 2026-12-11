@@ -25,7 +25,17 @@ function Person({ body, ghost }: { body: Body; ghost?: boolean }) {
 }
 
 /** A simple outline drawing of an exercise: the main position, with other key positions drawn faintly. */
-export default function Figure({ spec, color, label, small }: { spec: FigureSpec; color?: string; label: string; small?: boolean }) {
+export default function Figure({ spec, color, label, small }: { spec?: FigureSpec; color?: string; label: string; small?: boolean }) {
+  if (!spec) {
+    return (
+      <svg viewBox="0 0 120 100" className={`figure figure-placeholder${small ? ' figure-small' : ''}`} role="img" aria-label={`${label}: drawing coming soon`}>
+        <rect x={8} y={8} width={104} height={84} rx={6} className="fig-placeholder-frame" />
+        <text x={60} y={53} textAnchor="middle" className="fig-placeholder-text">
+          Drawing coming soon
+        </text>
+      </svg>
+    );
+  }
   return (
     <svg
       viewBox="0 0 120 100"

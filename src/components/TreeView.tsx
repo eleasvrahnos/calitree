@@ -1,12 +1,13 @@
 import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import type { Progress } from '../lib/progress';
 import { updateSettings } from '../lib/storage';
-import { BRANCHES, type BranchId, SKILLS, getBranch, getSkill } from '../lib/skills';
+import { BRANCHES, type BranchId, type Gear, SKILLS, getBranch, getSkill, missingGear } from '../lib/skills';
 import Icon from './Icon';
 
 interface TreeViewProps {
   progress: Progress;
   goals: string[];
+  gear: Gear[];
   branch: BranchId | 'all';
   onOpenSkill: (id: string) => void;
 }
@@ -18,7 +19,7 @@ interface Box {
   h: number;
 }
 
-export default function TreeView({ progress, goals, branch, onOpenSkill }: TreeViewProps) {
+export default function TreeView({ progress, goals, gear, branch, onOpenSkill }: TreeViewProps) {
   const gridRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef(new Map<string, HTMLElement>());
   const [layout, setLayout] = useState<{ w: number; h: number; boxes: Record<string, Box> } | null>(null);
@@ -144,6 +145,7 @@ export default function TreeView({ progress, goals, branch, onOpenSkill }: TreeV
             // Prerequisites from other branches are listed on the node instead of drawn as long lines.
             const others = s.requires.filter((r) => getSkill(r).branch !== s.branch);
             const goal = goals.includes(s.id);
+            const missing = missingGear(s, gear);
             const fill = status === 'mastered' ? 1 : status === 'unlocked' ? Math.min(1, st.target / s.standard.value) : 0;
             return (
               <button
@@ -152,7 +154,7 @@ export default function TreeView({ progress, goals, branch, onOpenSkill }: TreeV
                   if (el) nodeRefs.current.set(s.id, el);
                   else nodeRefs.current.delete(s.id);
                 }}
-                className={`node node-${status}${s.milestone ? ' milestone' : ''}${goal ? ' goal' : ''}`}
+                className={`node node-${status}${s.milestone ? ' milestone' : ''}${goal ? ' goal' : ''}${missing.length ? ' no-gear' : ''}`}
                 style={{ gridColumn: columnStart.get(s.branch)! + s.lane, gridRow: s.tier + 2, '--branch': getBranch(s.branch).color } as CSSProperties}
                 onClick={() => onOpenSkill(s.id)}
               >
@@ -190,6 +192,7 @@ export default function TreeView({ progress, goals, branch, onOpenSkill }: TreeV
                     ))}
                   </span>
                 )}
+                {missing.length > 0 && <span className="node-needs">Needs {missing.map((g) => g.short).join(' and ')}</span>}
                 {status === 'unlocked' && (
                   <span className="node-bar" aria-hidden="true">
                     <span style={{ width: `${fill * 100}%` }} />
