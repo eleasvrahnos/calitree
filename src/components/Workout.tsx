@@ -3,6 +3,7 @@ import { type Felt, type WorkoutLog, feltHint } from '../lib/progress';
 import { beep, unlockAudio } from '../lib/sound';
 import { type Settings, setActiveWorkout } from '../lib/storage';
 import { type Skill, demoQuery, formatRest, formatSets, getBranch, getSkill, unit } from '../lib/skills';
+import { formatValue, maxTestHint } from '../lib/ranks';
 import { type ActiveExercise, type ActiveWorkout, setsDone, toLog, totalSets } from '../lib/workout';
 import { figureFor } from '../lib/figures';
 import type { Drill } from '../lib/routine';
@@ -76,7 +77,8 @@ function DrillList({ title, section, drills, done, onToggle, onOpenDrill, note }
 }
 
 /** Full-screen stopwatch for holds: 3-second lead-in, then counts up and beeps at the target. */
-function HoldTimer({ skill, target, sound, onStop, onCancel }: { skill: Skill; target: number; sound: boolean; onStop: (s: number) => void; onCancel: () => void }) {
+export function HoldTimer(props: { skill: Skill; target: number; label?: string; sound: boolean; onStop: (s: number) => void; onCancel: () => void }) {
+  const { skill, target, label, sound, onStop, onCancel } = props;
   const [startAt] = useState(() => Date.now() + 3000);
   const now = useNow(100);
   const beeped = useRef(false);
@@ -95,7 +97,7 @@ function HoldTimer({ skill, target, sound, onStop, onCancel }: { skill: Skill; t
       <div className={`hold-ring${pct >= 1 ? ' reached' : ''}`} style={{ '--pct': pct * 100 } as CSSProperties}>
         <span>{counting ? Math.floor(elapsed) : Math.ceil(-elapsed)}</span>
       </div>
-      <p className="muted">{counting ? `Target ${target} s${skill.perSide ? ' per side' : ''}` : 'Get in position'}</p>
+      <p className="muted">{counting ? `${label ?? 'Target'} ${target} s${skill.perSide ? ' per side' : ''}` : 'Get in position'}</p>
       <button className="btn btn-primary btn-large hold-stop" onClick={() => onStop(counting ? Math.floor(elapsed) : 0)}>
         Stop
       </button>
@@ -134,7 +136,7 @@ function ExerciseCard({ ex, index, onChange, onSetDone, onTime, onOpenSkill }: C
           <span className="muted small">{ex.reason}</span>
         </div>
         <div className="exercise-dose">
-          <span className="chip">{formatSets(skill, ex.sets.length, ex.target)}</span>
+          <span className="chip">{ex.test ? 'Max set' : formatSets(skill, ex.sets.length, ex.target)}</span>
           <span className="muted small">Rest {formatRest(skill.restSec)}</span>
         </div>
       </div>
@@ -155,7 +157,7 @@ function ExerciseCard({ ex, index, onChange, onSetDone, onTime, onOpenSkill }: C
       <ol className="set-list">
         {ex.sets.map((s, j) => (
           <li key={j} className={s.done ? 'done' : ''}>
-            <span className="set-label">Set {j + 1}</span>
+            <span className="set-label">{ex.test ? 'Max' : `Set ${j + 1}`}</span>
             <div className="stepper">
               <button aria-label="Less" onClick={() => setValue(j, s.value - step)}>
                 <Icon name="minus" size={16} />
@@ -193,27 +195,36 @@ function ExerciseCard({ ex, index, onChange, onSetDone, onTime, onOpenSkill }: C
           <span>
             Reached the position
             <span className="muted small block">
-              {skill.standardNote.charAt(0).toUpperCase() + skill.standardNote.slice(1)}. Only sets in this position count toward
-              mastering it.
+              {skill.standardNote.charAt(0).toUpperCase() + skill.standardNote.slice(1)}.{' '}
+              {ex.test ? 'Only a set in this position counts toward your rank.' : 'Only sets in this position count toward mastering it.'}
             </span>
           </span>
           <input type="checkbox" checked={!!ex.reached} onChange={(e) => onChange({ ...ex, reached: e.target.checked })} />
         </label>
       )}
 
-      <div className="exercise-foot">
-        <div className="segmented small-seg" aria-label="How did it feel?">
-          {FELT.map((f) => (
-            <button key={f.value} className={ex.felt === f.value ? 'active' : ''} onClick={() => onChange({ ...ex, felt: f.value })}>
-              {f.label}
-            </button>
-          ))}
-        </div>
-      </div>
-      <p className="muted small felt-hint">
-        <strong>{FELT.find((f) => f.value === ex.felt)!.label}:</strong> {feltHint(skill, ex.felt)}
-        {ex.fast && ex.felt !== 'hard' && ' Catching up on a goal date, so the target moves one step more than usual.'}
-      </p>
+      {ex.test ? (
+        <p className="muted small felt-hint">
+          {maxTestHint(skill)} It starts at your best so far, {formatValue(skill, ex.target)}
+          {ex.rankUpAt ? `; ${formatValue(skill, ex.rankUpAt)} earns the next rank` : ''}.
+        </p>
+      ) : (
+        <>
+          <div className="exercise-foot">
+            <div className="segmented small-seg" aria-label="How did it feel?">
+              {FELT.map((f) => (
+                <button key={f.value} className={ex.felt === f.value ? 'active' : ''} onClick={() => onChange({ ...ex, felt: f.value })}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <p className="muted small felt-hint">
+            <strong>{FELT.find((f) => f.value === ex.felt)!.label}:</strong> {feltHint(skill, ex.felt)}
+            {ex.fast && ex.felt !== 'hard' && ' Catching up on a goal date, so the target moves one step more than usual.'}
+          </p>
+        </>
+      )}
     </section>
   );
 }
@@ -341,7 +352,8 @@ export default function Workout({ workout, settings, onOpenSkill, onOpenDrill, o
       {timing && timingEx && (
         <HoldTimer
           skill={getSkill(timingEx.skillId)}
-          target={timingEx.target}
+          target={timingEx.rankUpAt ?? timingEx.target}
+          label={timingEx.rankUpAt ? 'Next rank at' : undefined}
           sound={settings.sound}
           onCancel={() => setTiming(null)}
           onStop={(seconds) => {

@@ -1,10 +1,10 @@
 import { type CSSProperties, useState } from 'react';
 import { WEEKDAYS, WEEKDAYS_SHORT, addDays, dateKey, formatDate, formatLongDay, weekday } from '../lib/dates';
-import { describePace, goalPaces } from '../lib/pace';
-import { type DayType, type Progress, goalProgress } from '../lib/progress';
+import { CANT_ESTIMATE, type Estimates, type GoalPace, describePace } from '../lib/pace';
+import { type DayType, type Progress, goalProgress, isWorkout } from '../lib/progress';
 import { branchRanks, formatValue, rankValue } from '../lib/ranks';
-import { type Drill, type Plan, type Week, buildPlan, dayTypeOn, gearOn, noPullOn, pullDaysPerWeek } from '../lib/routine';
-import { type Settings, type UserData, changeDay, changeDayGear } from '../lib/storage';
+import { ADVANCED_MINUTES, type Drill, type Plan, type Week, buildPlan, canGoAdvanced, dayTypeOn, gearOn, noPullOn, pullDaysPerWeek } from '../lib/routine';
+import { type Settings, type UserData, changeDay, changeDayGear, peersFor, updateSettings } from '../lib/storage';
 import { BRANCHES, GEAR, type Gear, ancestorsOf, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
 import type { ActiveWorkout } from '../lib/workout';
 import Icon, { type IconName } from './Icon';
@@ -14,6 +14,10 @@ interface TodayProps {
   data: UserData;
   progress: Progress;
   settings: Settings;
+  /** When each skill would likely get mastered at your usual pace. */
+  estimates: Estimates;
+  /** The pace of every goal with a date. */
+  paces: Record<string, GoalPace>;
   active: ActiveWorkout | null;
   onOpenSkill: (id: string) => void;
   onOpenDrill: (drill: Drill) => void;
@@ -60,7 +64,7 @@ function PlanList({ plan, onOpenSkill }: { plan: Plan; onOpenSkill: (id: string)
               <span className="plan-name">{skill.name}</span>
               <span className="muted small">{item.reason}</span>
             </button>
-            <span className="plan-dose">{formatSets(skill, item.sets, item.target)}</span>
+            <span className="plan-dose">{item.test ? 'Max set' : formatSets(skill, item.sets, item.target)}</span>
           </li>
         );
       })}
@@ -141,7 +145,7 @@ function DayEditor({ date, today, input, usualType, onDone }: DayEditorProps) {
   );
 }
 
-export default function Today({ data, progress, settings, active, onOpenSkill, onOpenDrill, onStart }: TodayProps) {
+export default function Today({ data, progress, settings, estimates, paces, active, onOpenSkill, onOpenDrill, onStart }: TodayProps) {
   const [editing, setEditing] = useState<string | null>(null);
   const date = dateKey();
   const input = {
@@ -153,23 +157,27 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
     climbDaySession: settings.climbDaySession,
     barOnClimbDays: settings.barOnClimbDays,
     goals: data.goals,
+    peers: peersFor(settings, date),
     progress,
     logs: data.logs,
   };
-  const paces = goalPaces({ ...input, date }, data.goals, data.goalDates);
   const goalLevels = Object.fromEntries(Object.entries(paces).map(([g, p]) => [g, p.level]));
-  const plan = buildPlan({ ...input, goalLevels, date });
+  const normal = buildPlan({ ...input, goalLevels, date });
+  const advanced = canGoAdvanced(input, date) ? buildPlan({ ...input, goalLevels, date, advanced: true }) : null;
+  const plan = advanced && settings.advancedDate === date ? advanced : normal;
   const tomorrow = buildPlan({ ...input, goalLevels, date: addDays(date, 1) });
 
-  const doneToday = data.logs.filter((l) => l.date === date);
+  // A max test logged on its own doesn't count as the day's workout.
+  const workouts = data.logs.filter(isWorkout);
+  const doneToday = workouts.filter((l) => l.date === date);
   // Once today's workout is saved, show what you did instead of planning another session.
   const done = doneToday.length > 0 && !active;
-  const logged = new Set(data.logs.map((l) => l.date));
+  const logged = new Set(workouts.map((l) => l.date));
   const monday = addDays(date, -((weekday(date) + 6) % 7));
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const pullDays = pullDaysPerWeek(settings.schedule);
   const goals = data.goals.filter((g) => progress.status[g] !== undefined);
-  const ranks = branchRanks(progress);
+  const ranks = branchRanks(progress, input.peers);
 
   return (
     <div className="page today">
@@ -235,6 +243,21 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
             <h2>Today's workout</h2>
             {plan.items.length > 0 && <span className="muted small">about {plan.minutes} min</span>}
           </div>
+          {advanced && !active && normal.items.length > 0 && (
+            <div className="session-pick">
+              <div className="segmented small-seg" role="group" aria-label="Session">
+                <button className={plan === normal ? 'active' : ''} aria-pressed={plan === normal} onClick={() => updateSettings({ advancedDate: undefined })}>
+                  Normal · {normal.minutes} min
+                </button>
+                <button className={plan === advanced ? 'active' : ''} aria-pressed={plan === advanced} onClick={() => updateSettings({ advancedDate: date })}>
+                  Advanced · {advanced.minutes} min
+                </button>
+              </div>
+              {plan === normal && (
+                <p className="muted small">Advanced adds about {ADVANCED_MINUTES} minutes: a max test, then one more exercise or extra sets.</p>
+              )}
+            </div>
+          )}
           {plan.items.length > 0 && <p className="muted small plan-gear">{gearText(plan.gear)}</p>}
           <DrillDetails title="Warm-up" noun="drills" drills={plan.warmup} onOpenDrill={onOpenDrill} />
           {plan.items.length ? (
@@ -325,8 +348,8 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
         </div>
         {goals.length === 0 && (
           <p className="muted small">
-            Tap any skill in the tree and choose “Make it a goal”. Today’s workout will lean toward it. Give it a date and workouts get
-            harder if you fall behind.
+            Tap any skill in the tree and choose “Make it a goal”. Today’s workout will lean toward it, and it gets an estimated date.
+            Pick an earlier date and workouts push harder to get there.
           </p>
         )}
         <ul className="goal-list">
@@ -335,6 +358,7 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
             const { done, total } = goalProgress(progress, g);
             const next = [...ancestorsOf(g), g].map(getSkill).filter((s) => progress.status[s.id] === 'unlocked');
             const pace = paces[g];
+            const estimate = estimates[g];
             return (
               <li key={g} style={{ '--branch': getBranch(skill.branch).color } as CSSProperties}>
                 <button className="goal-row" onClick={() => onOpenSkill(g)}>
@@ -352,6 +376,9 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
                   <p className={`small goal-pace pace-${pace.status}`}>
                     <strong>By {formatDate(data.goalDates[g])}.</strong> {describePace(pace)}
                   </p>
+                )}
+                {!pace && estimate !== undefined && (
+                  <p className="small goal-pace">{estimate ? `About ${formatDate(estimate)} at your usual pace.` : CANT_ESTIMATE}</p>
                 )}
                 {next.length > 0 && progress.status[g] !== 'mastered' && (
                   <p className="muted small">Working on: {next.map((s) => s.name).join(', ')}</p>

@@ -2089,9 +2089,6 @@ function place(defs: SkillDef[]): (SkillDef & { lane: number; tier: number })[] 
 
 const SECTIONS: SkillSection[] = [handstand, planche, core, pull, levers];
 
-/** Skills from the section files. They don't have drawings yet. */
-export const SECTION_SKILL_IDS: string[] = SECTIONS.flatMap((s) => s.DEFS.map((d) => d.id));
-
 function applyPatches(defs: SkillDef[]): SkillDef[] {
   const out = new Map(defs.map((d) => [d.id, d]));
   for (const section of SECTIONS) {
@@ -2185,6 +2182,25 @@ export function descendantsOf(id: string): Set<string> {
   };
   visit(id);
   return out;
+}
+
+const searchable = (text: string) =>
+  text
+    .normalize('NFD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+
+/**
+ * Whether every word you typed is in the skill's name (or id, so "hspu" finds handstand push-ups), ignoring case,
+ * spaces and hyphens: "pullup", "pull up" and "Pull-up" all find the pull-up.
+ */
+export function matchesSearch(skill: Skill, query: string): boolean {
+  const name = searchable(skill.name);
+  const id = searchable(skill.id);
+  return query
+    .split(/\s+/)
+    .map(searchable)
+    .every((word) => name.includes(word) || id.includes(word));
 }
 
 /** Search terms for skills whose name alone doesn't find good demo videos. */

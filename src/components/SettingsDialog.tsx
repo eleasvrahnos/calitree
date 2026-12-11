@@ -1,10 +1,12 @@
 import { useRef, useState } from 'react';
 import { dateKey } from '../lib/dates';
+import { FIND_LEVEL_HREF } from '../lib/placement';
 import { SESSION_LENGTHS } from '../lib/routine';
 import { GEAR } from '../lib/skills';
 import { type Theme, makeBackup, resetData, restoreBackup, updateSettings, useSettings } from '../lib/storage';
 import Dialog from './Dialog';
 import Icon from './Icon';
+import ProfileSettings from './ProfileSettings';
 import ScheduleEditor from './ScheduleEditor';
 
 const THEMES: { value: Theme; label: string }[] = [
@@ -113,6 +115,8 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
         <Toggle label="Sounds" help="Beeps when rest is over and when a hold reaches its target." checked={s.sound} onChange={(v) => updateSettings({ sound: v })} />
       </section>
 
+      <ProfileSettings />
+
       <section className="settings-section">
         <h3>Appearance</h3>
         <div className="option">
@@ -135,6 +139,9 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
         <div className="row">
           <a className="btn btn-secondary" href="#/setup" onClick={onClose}>
             Starting point &amp; goals
+          </a>
+          <a className="btn btn-secondary" href={FIND_LEVEL_HREF} onClick={onClose} title="A few questions to set your starting point again, like after a break">
+            Find my level
           </a>
           <button className="btn btn-secondary" onClick={exportData}>
             <Icon name="download" size={16} /> Export backup

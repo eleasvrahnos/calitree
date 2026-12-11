@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import DrillDialog from './components/DrillDialog';
 import History from './components/History';
 import Icon from './components/Icon';
@@ -6,17 +6,21 @@ import ResultsDialog from './components/ResultsDialog';
 import SettingsDialog from './components/SettingsDialog';
 import Setup from './components/Setup';
 import SkillDialog from './components/SkillDialog';
+import SkillList from './components/SkillList';
 import Today from './components/Today';
 import TreeView from './components/TreeView';
 import Workout from './components/Workout';
+import { dateKey } from './lib/dates';
 import { findDrillByName } from './lib/drills';
+import { type PaceInput, estimate, goalPaces } from './lib/pace';
 import { type WorkoutLog, type WorkoutSummary, computeProgress, summarize } from './lib/progress';
 import type { Drill, Plan } from './lib/routine';
-import { saveWorkout, setActiveWorkout, useActiveWorkout, useData, useSettings } from './lib/storage';
+import { getSkill } from './lib/skills';
+import { peersFor, saveWorkout, setActiveWorkout, updateSettings, useActiveWorkout, useData, useSettings } from './lib/storage';
 import { startWorkout } from './lib/workout';
 
-type Route = 'today' | 'tree' | 'history' | 'workout' | 'setup';
-const ROUTES: Route[] = ['tree', 'history', 'workout', 'setup'];
+type Route = 'today' | 'tree' | 'skills' | 'history' | 'workout' | 'setup';
+const ROUTES: Route[] = ['tree', 'skills', 'history', 'workout', 'setup'];
 
 function parseHash(hash: string): Route {
   const name = hash.replace(/^#\/?/, '').split(/[/?]/)[0];
@@ -54,14 +58,16 @@ function useTheme() {
 const TITLES: Record<Route, string> = {
   today: 'CaliTree',
   tree: 'Skill tree',
+  skills: 'Skills',
   history: 'History',
   workout: 'Workout',
   setup: 'Starting point',
 };
 
-const TABS: { route: Route; href: string; label: string; icon: 'today' | 'tree' | 'history' }[] = [
+const TABS: { route: Route; href: string; label: string; icon: 'today' | 'tree' | 'skills' | 'history' }[] = [
   { route: 'today', href: '#/', label: 'Today', icon: 'today' },
   { route: 'tree', href: '#/tree', label: 'Tree', icon: 'tree' },
+  { route: 'skills', href: '#/skills', label: 'Skills', icon: 'skills' },
   { route: 'history', href: '#/history', label: 'History', icon: 'history' },
 ];
 
@@ -75,11 +81,38 @@ export default function App() {
   const [skillId, setSkillId] = useState<string | null>(null);
   const [drillId, setDrillId] = useState<string | null>(null);
   const [result, setResult] = useState<{ summary: WorkoutSummary; log: WorkoutLog } | null>(null);
-  const progress = useMemo(() => (data ? computeProgress(data.logs, data.manual) : null), [data]);
+  // A new object per request, so asking for the same skill twice still scrolls to it.
+  const [treeReveal, setTreeReveal] = useState<{ id: string } | null>(null);
+  const clearTreeReveal = useCallback(() => setTreeReveal(null), []);
+  const { logs, manual, goals, goalDates, placement } = data ?? {};
+  const progress = useMemo(() => (logs && manual ? computeProgress(logs, manual, placement) : null), [logs, manual, placement]);
+
+  // Estimates play your workouts forward day by day, so they only rerun when something they use changes.
+  const today = dateKey();
+  const { schedule, dayChanges, gear, gymGear, gearChanges, climbDaySession, barOnClimbDays } = settings;
+  const paceInput = useMemo<PaceInput | null>(
+    () =>
+      logs && goals && progress
+        ? { date: today, schedule, dayChanges, gear, gymGear, gearChanges, climbDaySession, barOnClimbDays, goals, progress, logs }
+        : null,
+    [today, schedule, dayChanges, gear, gymGear, gearChanges, climbDaySession, barOnClimbDays, goals, progress, logs],
+  );
+  const estimates = useMemo(() => (paceInput ? estimate(paceInput) : {}), [paceInput]);
+  const paces = useMemo(() => (paceInput && goalDates ? goalPaces(paceInput, goalDates, estimates) : {}), [paceInput, goalDates, estimates]);
+  const peers = peersFor(settings, today);
 
   const openDrill = (d: Drill) => {
     if (d.skillId) setSkillId(d.skillId);
     else setDrillId(d.drillId ?? findDrillByName(d.name)?.id ?? null);
+  };
+
+  const showInTree = (id: string) => {
+    const { branch } = getSkill(id);
+    if (settings.treeBranch !== branch) updateSettings({ treeBranch: branch });
+    setSkillId(null);
+    setResult(null);
+    setTreeReveal({ id });
+    location.hash = '#/tree';
   };
 
   const missingWorkout = route === 'workout' && !active;
@@ -92,13 +125,24 @@ export default function App() {
     location.hash = '#/workout';
   };
 
+  const record = async (log: WorkoutLog) => {
+    if (!data || !progress) return;
+    const after = computeProgress([...data.logs, log], data.manual, data.placement);
+    setResult({ summary: summarize(progress, after, log, peers), log });
+    await saveWorkout(log);
+  };
+
   const finish = async (log: WorkoutLog) => {
     if (!data || !progress) return;
-    const after = computeProgress([...data.logs, log], data.manual);
-    setResult({ summary: summarize(progress, after, log), log });
-    await saveWorkout(log);
+    await record(log);
     setActiveWorkout(null);
     location.hash = '#/';
+  };
+
+  /** A max test from a skill's page: saved on its own, without leaving the page you're on. */
+  const logTest = async (log: WorkoutLog) => {
+    setSkillId(null);
+    await record(log);
   };
 
   const discard = () => {
@@ -140,6 +184,8 @@ export default function App() {
                 data={data}
                 progress={progress}
                 settings={settings}
+                estimates={estimates}
+                paces={paces}
                 active={active}
                 onOpenSkill={setSkillId}
                 onOpenDrill={openDrill}
@@ -149,13 +195,18 @@ export default function App() {
             {route === 'tree' && (
               <TreeView
                 progress={progress}
+                estimates={estimates}
                 goals={data.goals}
                 gear={settings.gear}
                 gymGear={settings.gymGear}
                 branch={settings.treeBranch}
+                peers={peers}
+                reveal={treeReveal}
+                onRevealed={clearTreeReveal}
                 onOpenSkill={setSkillId}
               />
             )}
+            {route === 'skills' && <SkillList progress={progress} goals={data.goals} peers={peers} onOpenSkill={setSkillId} />}
             {route === 'history' && <History logs={data.logs} onOpenSkill={setSkillId} />}
             {route === 'workout' && active && (
               <Workout
@@ -184,7 +235,18 @@ export default function App() {
       )}
 
       {data && progress && (
-        <SkillDialog skillId={skillId} progress={progress} data={data} onClose={() => setSkillId(null)} onOpenSkill={setSkillId} />
+        <SkillDialog
+          skillId={skillId}
+          progress={progress}
+          data={data}
+          estimates={estimates}
+          paces={paces}
+          onClose={() => setSkillId(null)}
+          onOpenSkill={setSkillId}
+          // Leaving a workout midway would drop its rest timer.
+          onShowInTree={route === 'workout' ? undefined : showInTree}
+          onTest={logTest}
+        />
       )}
       <ResultsDialog result={result} onClose={() => setResult(null)} onOpenSkill={setSkillId} />
       <DrillDialog drillId={drillId} onClose={() => setDrillId(null)} />

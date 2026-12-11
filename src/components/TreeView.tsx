@@ -1,6 +1,9 @@
-import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { formatMonth } from '../lib/dates';
+import type { Estimates } from '../lib/pace';
+import type { Peers } from '../lib/profile';
 import type { Progress } from '../lib/progress';
-import { branchRanks, rankFor, rankValue } from '../lib/ranks';
+import { branchRanks, rankFor, rankValue, topRank } from '../lib/ranks';
 import { updateSettings } from '../lib/storage';
 import { BRANCHES, type BranchId, type Gear, SKILLS, gearAvailability, getBranch, getSkill, missingGear } from '../lib/skills';
 import { type Box, edgePaths } from '../lib/treeEdges';
@@ -9,10 +12,17 @@ import RankBadge from './RankBadge';
 
 interface TreeViewProps {
   progress: Progress;
+  /** When each skill would likely get mastered at your usual pace. */
+  estimates: Estimates;
   goals: string[];
   gear: Gear[];
   gymGear: Gear[];
   branch: BranchId | 'all';
+  /** Who ranks compare you with; adults in general if left out. */
+  peers?: Peers;
+  /** A skill to scroll to and highlight, from "Show in tree". */
+  reveal: { id: string } | null;
+  onRevealed: () => void;
   onOpenSkill: (id: string) => void;
 }
 
@@ -24,10 +34,11 @@ interface Layout {
   boxes: Record<string, Box>;
 }
 
-export default function TreeView({ progress, goals, gear, gymGear, branch, onOpenSkill }: TreeViewProps) {
+export default function TreeView({ progress, estimates, goals, gear, gymGear, branch, peers, reveal, onRevealed, onOpenSkill }: TreeViewProps) {
   const gridRef = useRef<HTMLDivElement>(null);
   const nodeRefs = useRef(new Map<string, HTMLElement>());
   const [layout, setLayout] = useState<Layout | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
 
   const branches = branch === 'all' ? BRANCHES : BRANCHES.filter((b) => b.id === branch);
   const visible = SKILLS.filter((s) => branches.some((b) => b.id === s.branch));
@@ -63,10 +74,26 @@ export default function TreeView({ progress, goals, gear, gymGear, branch, onOpe
     const ro = new ResizeObserver(measure);
     ro.observe(grid);
     return () => ro.disconnect();
-  }, [branch, progress]);
+  }, [branch, progress, estimates]);
+
+  useEffect(() => {
+    if (!reveal) return;
+    // Wait a frame: the closing dialog hands focus back to whatever opened it, which would scroll there instead.
+    const frame = requestAnimationFrame(() => {
+      const el = nodeRefs.current.get(reveal.id);
+      if (el) {
+        const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView({ block: 'center', inline: 'center', behavior: smooth ? 'smooth' : 'auto' });
+        el.focus({ preventScroll: true });
+        setFlash(reveal.id);
+      }
+      onRevealed();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [reveal, onRevealed]);
 
   const mastered = (ids: string[]) => ids.filter((id) => progress.status[id] === 'mastered').length;
-  const ranks = branchRanks(progress);
+  const ranks = branchRanks(progress, peers);
 
   const edges = (() => {
     if (!layout) return [];
@@ -141,6 +168,12 @@ export default function TreeView({ progress, goals, gear, gymGear, branch, onOpe
           <span>
             <Icon name="star" size={12} /> Goal
           </span>
+          <span className="legend-estimate">
+            <Icon name="today" size={12} /> Estimated mastery
+          </span>
+          <span className="legend-max">
+            <Icon name="crown" size={11} /> Max rank
+          </span>
         </div>
       </div>
 
@@ -187,7 +220,8 @@ export default function TreeView({ progress, goals, gear, gymGear, branch, onOpe
             const availability = gearAvailability(s, gear, gymGear);
             const missing = missingGear(s, [...gear, ...gymGear]);
             const fill = status === 'mastered' ? 1 : status === 'unlocked' ? Math.min(1, st.target / s.standard.value) : 0;
-            const rank = rankFor(s, rankValue(s, st));
+            const rank = rankFor(s, rankValue(s, st), peers);
+            const eta = estimates[s.id];
             return (
               <button
                 key={s.id}
@@ -195,9 +229,10 @@ export default function TreeView({ progress, goals, gear, gymGear, branch, onOpe
                   if (el) nodeRefs.current.set(s.id, el);
                   else nodeRefs.current.delete(s.id);
                 }}
-                className={`node node-${status}${s.milestone ? ' milestone' : ''}${goal ? ' goal' : ''}${availability === 'never' ? ' no-gear' : ''}`}
+                className={`node node-${status}${s.milestone ? ' milestone' : ''}${goal ? ' goal' : ''}${availability === 'never' ? ' no-gear' : ''}${flash === s.id ? ' node-flash' : ''}`}
                 style={{ gridColumn: columnStart.get(s.branch)! + s.lane, gridRow: s.tier + 2, '--branch': getBranch(s.branch).color } as CSSProperties}
                 onClick={() => onOpenSkill(s.id)}
+                onAnimationEnd={flash === s.id ? () => setFlash(null) : undefined}
               >
                 {goal && (
                   <span className="node-goal" aria-label="Goal">
@@ -224,9 +259,14 @@ export default function TreeView({ progress, goals, gear, gymGear, branch, onOpe
                     </>
                   )}
                 </span>
+                {eta && status !== 'mastered' && (
+                  <span className="node-eta" title="When you’d likely master it at your usual pace">
+                    <Icon name="today" size={11} /> {formatMonth(eta)}
+                  </span>
+                )}
                 {rank >= 0 && (
                   <span className="node-rank">
-                    <RankBadge rank={rank} small />
+                    <RankBadge rank={rank} small max={rank === topRank(s)} />
                   </span>
                 )}
                 {others.length > 0 && (

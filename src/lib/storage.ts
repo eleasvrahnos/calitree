@@ -1,7 +1,8 @@
 import { createStore, get, set } from 'idb-keyval';
 import { useSyncExternalStore } from 'react';
-import { weekday } from './dates';
-import type { DayType, ManualMastery, WorkoutLog } from './progress';
+import { dateKey, weekday } from './dates';
+import { DEFAULT_UNITS, type Peers, type Profile, type Units, peersOf } from './profile';
+import type { DayType, ManualMastery, Placement, WorkoutLog } from './progress';
 import type { BranchId, Gear } from './skills';
 import type { ActiveWorkout } from './workout';
 
@@ -21,10 +22,17 @@ export interface Settings {
   gearChanges: Record<string, Gear[]>;
   climbDaySession: boolean;
   barOnClimbDays: boolean;
+  /** The date you picked an Advanced session for. Only today's counts. */
+  advancedDate?: string;
   autoRest: boolean;
   sound: boolean;
   setupDone: boolean;
   treeBranch: BranchId | 'all';
+  /** About you. All optional. */
+  profile: Profile;
+  units: Units;
+  /** Rank the basic skills against your sex and age group instead of adults in general. */
+  rankPeers: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -40,6 +48,9 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   setupDone: false,
   treeBranch: 'all',
+  profile: {},
+  units: DEFAULT_UNITS,
+  rankPeers: false,
 };
 
 /** A tiny external store backed by localStorage, read with useSyncExternalStore. */
@@ -76,6 +87,18 @@ export function updateSettings(patch: Partial<Settings>) {
   settingsStore.set({ ...settingsStore.get(), ...patch });
 }
 
+/** Changes part of your profile. `undefined` clears a field. */
+export function updateProfile(patch: Partial<Profile>) {
+  const next = { ...settingsStore.get().profile, ...patch };
+  for (const k of Object.keys(next) as (keyof Profile)[]) if (next[k] === undefined) delete next[k];
+  updateSettings({ profile: next });
+}
+
+/** Who your ranks compare you with: your sex and age group if you turned that on and filled either in, otherwise adults in general (undefined). */
+export function peersFor(settings: Settings, today = dateKey()): Peers | undefined {
+  return settings.rankPeers ? peersOf(settings.profile, Number(today.slice(0, 4))) : undefined;
+}
+
 /** Sets the day type for one date only. Picking the usual type removes the change; changes before `today` are dropped. */
 export function changeDay(date: string, type: DayType, today: string) {
   const { schedule, dayChanges } = settingsStore.get();
@@ -105,9 +128,11 @@ export interface UserData {
   goals: string[];
   /** The date you want to reach each goal by, if you set one. */
   goalDates: Record<string, string>;
+  /** Best sets you reported when finding your level. */
+  placement: Placement;
 }
 
-const EMPTY: UserData = { logs: [], manual: {}, goals: [], goalDates: {} };
+const EMPTY: UserData = { logs: [], manual: {}, goals: [], goalDates: {}, placement: {} };
 const db = createStore('calitree', 'kv');
 const DATA_KEY = 'data';
 const dataListeners = new Set<() => void>();
@@ -151,6 +176,7 @@ function current(): UserData {
 export const saveWorkout = (log: WorkoutLog) => save({ ...current(), logs: [...current().logs, log] });
 export const deleteWorkout = (id: string) => save({ ...current(), logs: current().logs.filter((l) => l.id !== id) });
 export const setManual = (manual: ManualMastery) => save({ ...current(), manual });
+export const setPlacement = (placement: Placement) => save({ ...current(), placement });
 /** Sets your goals. Dates of goals you removed are dropped. */
 export const setGoals = (goals: string[]) =>
   save({ ...current(), goals, goalDates: Object.fromEntries(Object.entries(current().goalDates).filter(([g]) => goals.includes(g))) });

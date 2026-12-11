@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { addDays, daysBetween } from './dates';
 import type { DayType, WorkoutLog } from './progress';
 import { computeProgress, markMastered } from './progress';
-import { type PaceInput, goalPace, sessionsPerWeek } from './pace';
-import { type RoutineInput, buildPlan, gearOn, pullDaysPerWeek, sessionMinutes } from './routine';
+import { type PaceInput, estimate, goalPace } from './pace';
+import { ADVANCED_MINUTES, RECOVERING, RETEST_DAYS, type RoutineInput, buildPlan, canGoAdvanced, gearOn, pullDaysPerWeek, sessionMinutes } from './routine';
 import { type Gear, ancestorsOf, findSkill, getSkill } from './skills';
 import { findDrill } from './drills';
 import { startWorkout, toLog } from './workout';
@@ -218,15 +218,110 @@ describe('buildPlan', () => {
   });
 });
 
-describe('goalPace', () => {
-  const input: PaceInput = { schedule: SCHEDULE, gear: ['bar'], climbDaySession: true, barOnClimbDays: false, progress: computeProgress([], manual), date: MON };
-  const pace = (by: string, extra: Partial<PaceInput> = {}) => goalPace({ ...input, ...extra }, 'front-lever', by);
-
-  it('trains bar work once a week when the only free days are back to back, and more with bar skills after climbing', () => {
-    expect(sessionsPerWeek(getSkill('tuck-front-lever'), input)).toBe(1);
-    expect(sessionsPerWeek(getSkill('tuck-front-lever'), { ...input, barOnClimbDays: true })).toBe(3);
-    expect(sessionsPerWeek(getSkill('front-split'), input)).toBe(7);
+describe('Advanced sessions', () => {
+  /** What a plan's hard work loads, so tomorrow rests it. */
+  const rested = (p: ReturnType<typeof plan>) =>
+    [...new Set(p.items.filter((i) => !i.light).flatMap((i) => getSkill(i.skillId).stress.filter((s) => RECOVERING.includes(s))))].sort();
+  const maxTest = (date: string, skillId: string, value: number): WorkoutLog => ({
+    id: `t${date}`,
+    date,
+    startedAt: 0,
+    finishedAt: 0,
+    day: 'train',
+    testOnly: true,
+    exercises: [{ skillId, sets: 1, target: value, values: [value], felt: 'good', test: true }],
   });
+
+  it('adds a max test before the strength work and one more exercise, without changing what rests tomorrow', () => {
+    const normal = plan(FRI);
+    const advanced = plan(FRI, { advanced: true });
+    expect(advanced.advanced).toBe(true);
+    expect(advanced.minutes).toBeGreaterThan(normal.minutes);
+    expect(advanced.minutes - normal.minutes).toBeLessThanOrEqual(ADVANCED_MINUTES);
+
+    // Push-up is lower down its rank ladder than the easier knee push-up, so it gets tested.
+    const test = advanced.items.find((i) => i.test)!;
+    expect(test).toMatchObject({ skillId: 'push-up', sets: 1, target: 15, rankUpAt: 18 });
+    const firstStrength = advanced.items.findIndex((i) => i.role === 'strength' && !i.test);
+    expect(advanced.items.indexOf(test)).toBeLessThan(firstStrength);
+
+    const added = advanced.items.filter((i) => !i.test && !normal.items.some((n) => n.skillId === i.skillId));
+    expect(added).toHaveLength(1);
+    expect(added[0].reason).toMatch(/Advanced: one more exercise/);
+    expect(rested(advanced)).toEqual(rested(normal));
+  });
+
+  it('only changes regular training days', () => {
+    for (const d of [MON, TUE, SUN]) {
+      expect(canGoAdvanced({ schedule: SCHEDULE }, d), d).toBe(false);
+      expect(plan(d, { advanced: true }), d).toEqual(plan(d));
+    }
+    expect(canGoAdvanced({ schedule: SCHEDULE }, FRI)).toBe(true);
+  });
+
+  it('tests a different skill when one was tested in the last three weeks', () => {
+    const testedOn = (date: string) => plan(FRI, { advanced: true, logs: [maxTest(date, 'push-up', 15)] }).items.find((i) => i.test)!.skillId;
+    expect(testedOn(addDays(FRI, -7))).not.toBe('push-up');
+    expect(testedOn(addDays(FRI, -RETEST_DAYS))).toBe('push-up');
+  });
+
+  it('adds an extra set instead when no exercise fits, but not to goal steps that already have one, and stops at an hour', () => {
+    const goals = ['front-lever'];
+    const goalLevels = { 'front-lever': 2 as const };
+    const behind = plan(FRI, { goals, goalLevels });
+    const both = plan(FRI, { goals, goalLevels, advanced: true });
+    expect(both.minutes - behind.minutes).toBeLessThanOrEqual(60 - sessionMinutes({ schedule: SCHEDULE }, FRI) - 10);
+    expect(both.items.some((i) => i.reason.includes('Advanced: one more exercise'))).toBe(false);
+    const extra = both.items.filter((i) => i.reason.includes('Advanced: extra set'));
+    expect(extra.length).toBeGreaterThan(0);
+    for (const i of extra) expect(i.sets).toBe(behind.items.find((n) => n.skillId === i.skillId)!.sets + 1);
+    const tuck = both.items.find((i) => i.skillId === 'tuck-front-lever')!;
+    expect(tuck.sets).toBe(getSkill('tuck-front-lever').standard.sets + 1);
+  });
+
+  it('saves the max test with the workout so it only counts toward your rank', () => {
+    const active = startWorkout(plan(FRI, { advanced: true }), 1);
+    const workout = {
+      ...active,
+      exercises: active.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ value: e.test ? 20 : s.value, done: true })) })),
+    };
+    const before = computeProgress([], manual).states['push-up'];
+    const after = computeProgress([toLog(workout, 2)], manual).states['push-up'];
+    expect(after).toEqual({ ...before, best: 20, rankBest: 20, lastTest: FRI });
+  });
+});
+
+describe('estimate', () => {
+  const input: PaceInput = { schedule: SCHEDULE, gear: ['bar'], climbDaySession: true, barOnClimbDays: false, goals: [], progress: computeProgress([], manual), logs: [], date: MON };
+
+  it('dates every skill from the daily plans, sooner as a goal or with bar skills after climbing', () => {
+    const usual = estimate(input);
+    const tuck = usual['tuck-front-lever']!;
+    expect(usual['push-up']).toBeUndefined();
+    expect(tuck > MON).toBe(true);
+    expect(usual['front-lever']! > tuck).toBe(true);
+    expect(estimate({ ...input, goals: ['tuck-front-lever'] })['tuck-front-lever']! < tuck).toBe(true);
+    expect(estimate({ ...input, barOnClimbDays: true })['tuck-front-lever']! < tuck).toBe(true);
+    // Rings aren't in your equipment, so ring skills never come up.
+    expect(usual['rings-dip']).toBeNull();
+  });
+
+  it('starts tomorrow once today’s workout is saved, and follows one-off changes to single days', () => {
+    // Saturday is a pulling day, and skipping it leaves no other day that week.
+    const goal = { ...input, goals: ['tuck-front-lever'], date: SAT };
+    const next = estimate(goal)['tuck-front-lever']!;
+    const today: WorkoutLog = { id: 'x', date: SAT, startedAt: 0, finishedAt: 0, day: 'train', exercises: [] };
+    expect(estimate({ ...goal, logs: [today] })['tuck-front-lever']! > next).toBe(true);
+    // A max test logged on its own isn't today's workout.
+    expect(estimate({ ...goal, logs: [{ ...today, testOnly: true }] })['tuck-front-lever']).toBe(next);
+    const restDays = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [addDays(SAT, i), 'rest' as DayType]));
+    expect(daysBetween(next, estimate({ ...goal, dayChanges: restDays })['tuck-front-lever']!)).toBeGreaterThanOrEqual(14);
+  });
+});
+
+describe('goalPace', () => {
+  const input: PaceInput = { schedule: SCHEDULE, gear: ['bar'], climbDaySession: true, barOnClimbDays: false, goals: ['front-lever'], progress: computeProgress([], manual), logs: [], date: MON };
+  const pace = (by: string, extra: Partial<PaceInput> = {}) => goalPace({ ...input, ...extra }, 'front-lever', by);
 
   it('is on track with time to spare, pushes harder as the date gets closer, and warns when it’s out of reach', () => {
     const { status, level, usual } = pace('2035-01-01');

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { AGE_BANDS, PEER_SKILLS, type Peers, type Sex, peersOf } from './profile';
 import { type LoggedExercise, type WorkoutLog, computeProgress, markMastered, summarize } from './progress';
-import { RANKS, UNRANKED, branchRanks, nextRung, rankFor, rungs, skillRank } from './ranks';
+import { RANKS, UNRANKED, branchRanks, nextRung, rankFor, rungs, skillRank, topRank } from './ranks';
 import { SKILLS, getBranch, getSkill } from './skills';
 
 const pullUp = getSkill('pull-up');
@@ -45,6 +46,8 @@ describe('rankFor', () => {
     expect(rankFor(pullUp, second.value - 1)).toBe(first.rank);
     expect(rankFor(pullUp, second.value)).toBe(second.rank);
     expect(rankFor(pullUp, last.value * 10)).toBe(last.rank);
+    expect(topRank(pullUp)).toBe(last.rank);
+    expect(topRank(toeTouch)).toBe(rankFor(toeTouch, 1000));
     expect(nextRung(pullUp, second.value - 1)).toEqual(second);
     expect(nextRung(pullUp, last.value)).toBeUndefined();
   });
@@ -80,5 +83,54 @@ describe('ranks from your history', () => {
       skills: [{ skill: pullUp, rank: best.rank }],
       branches: [{ branch: getBranch('pull'), rank: best.rank }],
     });
+  });
+});
+
+describe('ranks compared with your peers', () => {
+  const youngMen = peersOf({ sex: 'male', birthYear: 2000 }, 2026)!;
+  const olderWomen = peersOf({ sex: 'female', birthYear: 1950 }, 2026)!;
+  const pushUp = getSkill('push-up');
+
+  it('picks your group from what you filled in', () => {
+    expect(peersOf({}, 2026)).toBeUndefined();
+    expect(peersOf({ heightCm: 180 }, 2026)).toBeUndefined();
+    expect(youngMen).toEqual({ sex: 'male', ages: 'under30' });
+    expect(peersOf({ birthYear: 1986 }, 2026)).toEqual({ sex: undefined, ages: '40s' });
+    expect(peersOf({ sex: 'male', birthYear: 2000 }, 2026)).toBe(youngMen);
+  });
+
+  it('keep every ladder valid and its top rank, for every group', () => {
+    const groups: Peers[] = (['female', 'male', undefined] as (Sex | undefined)[]).flatMap((sex) => [{ sex }, ...AGE_BANDS.map((ages) => ({ sex, ages }))]);
+    for (const id of PEER_SKILLS) {
+      const s = getSkill(id);
+      for (const g of groups) {
+        const ladder = rungs(s, g);
+        ladder.forEach((r, i) => expect(r.value, `${id} ${JSON.stringify(g)}`).toBeGreaterThan(i ? ladder[i - 1].value : 0));
+        expect(ladder.at(-1)!.rank, id).toBe(topRank(s));
+      }
+    }
+  });
+
+  it('ask more of stronger groups and less of weaker ones', () => {
+    const silver = (peers?: Peers) => rungs(pushUp, peers).find((r) => r.rank === 1)!.value;
+    expect(silver(youngMen)).toBeGreaterThan(silver());
+    expect(silver(olderWomen)).toBeLessThan(silver());
+    expect(rankFor(pullUp, 1, olderWomen)).toBeGreaterThan(rankFor(pullUp, 1));
+    expect(rankFor(pullUp, 1, youngMen)).toBe(UNRANKED);
+  });
+
+  it('leave skills without norms by sex and age as they are', () => {
+    const chestToBar = getSkill('chest-to-bar-pull-up');
+    expect(rungs(chestToBar, olderWomen)).toEqual(rungs(chestToBar));
+  });
+
+  it('count toward branch ranks and rank-ups', () => {
+    const manual = markMastered({}, 'negative-pull-up', '2026-01-01');
+    const before = computeProgress([], manual);
+    const workout = log('2026-01-02', { skillId: 'pull-up', values: [1, 1, 1] });
+    const after = computeProgress([workout], manual);
+    const rank = rankFor(pullUp, 1, olderWomen);
+    expect(branchRanks(after, olderWomen).pull).toEqual({ rank, skill: pullUp });
+    expect(summarize(before, after, workout, olderWomen).rankUps.skills).toEqual([{ skill: pullUp, rank }]);
   });
 });

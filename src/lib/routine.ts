@@ -1,6 +1,8 @@
 import { addDays, daysBetween, weekday } from './dates';
 import { findDrill } from './drills';
 import type { DayType, Progress, WorkoutLog } from './progress';
+import type { Peers } from './profile';
+import { RANKS, type Rung, formatValue, nextRung, rankValue, rungs } from './ranks';
 import { BRANCHES, type BranchId, GEAR, type Gear, type Skill, type Stress, SKILLS, ancestorsOf, findSkill, getBranch, getSkill, hasGear } from './skills';
 
 export type Role = 'skill' | 'strength' | 'maintenance' | 'mobility';
@@ -8,6 +10,7 @@ export type Role = 'skill' | 'strength' | 'maintenance' | 'mobility';
 export interface PlanItem {
   skillId: string;
   sets: number;
+  /** Per-set target. For a max test, your best set so far. */
   target: number;
   role: Role;
   reason: string;
@@ -15,6 +18,10 @@ export interface PlanItem {
   light?: boolean;
   /** Faster targets to catch up on a goal date. */
   fast?: boolean;
+  /** A max test: one all-out set that can earn a new rank. */
+  test?: boolean;
+  /** For a max test: the best set that earns the next rank. */
+  rankUpAt?: number;
 }
 
 export interface Drill {
@@ -41,6 +48,8 @@ export interface Plan {
   gear: Gear[];
   /** Estimated length in minutes. */
   minutes: number;
+  /** An Advanced session, with a max test and one more exercise or extra sets. */
+  advanced?: boolean;
 }
 
 /** Your usual week plus one-off changes for single dates. */
@@ -64,6 +73,18 @@ export interface Week {
 export type PushLevel = 0 | 1 | 2;
 const PUSH_MINUTES: Record<PushLevel, number> = { 0: 0, 1: 5, 2: 10 };
 
+/**
+ * Advanced sessions, on regular training days only: a max test, then one more exercise that only works muscle groups
+ * the session already trains (or an extra set on the main exercises), about this many minutes longer.
+ */
+export const ADVANCED_MINUTES = 10;
+/** Advanced plus catching up on a goal date stops at this many minutes. */
+const ADVANCED_CAP = 60;
+/** Days before the same skill can come up for a max test again. */
+export const RETEST_DAYS = 21;
+/** How much each tier of difficulty counts against a skill when picking a max test. */
+const TEST_TIER_WEIGHT = 0.1;
+
 export interface RoutineInput extends Week {
   date: string;
   gear: Gear[];
@@ -72,6 +93,10 @@ export interface RoutineInput extends Week {
   goals: string[];
   /** How hard to push each goal, from its date. Goals without one aren't pushed. */
   goalLevels?: Record<string, PushLevel>;
+  /** Make it an Advanced session, if the day allows one (see `canGoAdvanced`). */
+  advanced?: boolean;
+  /** Who ranks compare you with when picking a max test; adults in general if left out. */
+  peers?: Peers;
   progress: Progress;
   logs: WorkoutLog[];
 }
@@ -144,6 +169,11 @@ export function pullDaysPerWeek(schedule: DayType[]): number {
   return weekAhead({ schedule }, '2024-01-07').filter((d) => d.day === 'train' && !d.noPull).length;
 }
 
+/** Whether a date can have an Advanced session: regular training days, not the lighter day before climbing. */
+export function canGoAdvanced(week: Week, date: string): boolean {
+  return dayTypeOn(week, date) === 'train' && !isPreClimb(week, date);
+}
+
 /** Stresses loaded by hard work logged on `date`. Light maintenance sets don't count. */
 export function stressesOn(logs: WorkoutLog[], date: string): Set<Stress> {
   const out = new Set<Stress>();
@@ -171,11 +201,17 @@ interface Candidate {
   light?: boolean;
   note?: string;
   push?: PushLevel;
+  /** For a max test: the next rank and the best set it needs. */
+  test?: Rung;
+  /** What an Advanced session added: this exercise, or an extra set of it. */
+  extra?: 'exercise' | 'set';
 }
 
 interface Context {
   input: RoutineInput;
   minutes: number;
+  /** Extra seconds for an Advanced session, or 0. */
+  advanced: number;
   /** Equipment you have today. */
   gear: Gear[];
   blocked: Set<Stress>;
@@ -213,6 +249,10 @@ function isBlocked(skill: Skill, blocked: Set<Stress>): boolean {
   return skill.stress.some((s) => blocked.has(s));
 }
 
+/** Each branch's skills, in tree order. */
+const BRANCH_SKILLS = new Map(BRANCHES.map((b) => [b.id, SKILLS.filter((s) => s.branch === b.id)]));
+const branchSkills = (branch: BranchId) => BRANCH_SKILLS.get(branch)!;
+
 function daysSince(last: string | undefined, date: string): number {
   return last ? Math.max(0, daysBetween(last, date)) : 10;
 }
@@ -237,7 +277,7 @@ function roleOf(skill: Skill): Role {
 
 function rankBranch(branch: BranchId, ctx: Context, blocked = ctx.blocked): Skill[] {
   const { progress } = ctx.input;
-  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'unlocked' && hasGear(s, ctx.gear) && !isBlocked(s, blocked)).sort(
+  return branchSkills(branch).filter((s) => progress.status[s.id] === 'unlocked' && hasGear(s, ctx.gear) && !isBlocked(s, blocked)).sort(
     (a, b) => skillScore(b, ctx) - skillScore(a, ctx) || a.tier - b.tier || a.id.localeCompare(b.id),
   );
 }
@@ -245,19 +285,19 @@ function rankBranch(branch: BranchId, ctx: Context, blocked = ctx.blocked): Skil
 /** The hardest mastered skill in a branch, to keep it trained once everything unlocked is mastered. */
 function maintenanceSkill(branch: BranchId, ctx: Context, blocked = ctx.blocked): Skill | undefined {
   const { progress } = ctx.input;
-  return SKILLS.filter((s) => s.branch === branch && progress.status[s.id] === 'mastered' && hasGear(s, ctx.gear) && !isBlocked(s, blocked)).sort(
-    (a, b) => b.tier - a.tier || a.id.localeCompare(b.id),
-  )[0];
+  return branchSkills(branch)
+    .filter((s) => progress.status[s.id] === 'mastered' && hasGear(s, ctx.gear) && !isBlocked(s, blocked))
+    .reduce<Skill | undefined>((best, s) => (!best || s.tier > best.tier || (s.tier === best.tier && s.id.localeCompare(best.id) < 0) ? s : best), undefined);
 }
 
 function candidate(skill: Skill, ctx: Context, extra = 0): Candidate {
   const st = ctx.input.progress.states[skill.id];
   const role = roleOf(skill);
-  const branchLast = SKILLS.filter((s) => s.branch === skill.branch)
-    .map((s) => ctx.input.progress.states[s.id].lastDate)
-    .filter((d): d is string => !!d)
-    .sort()
-    .at(-1);
+  let branchLast: string | undefined;
+  for (const s of branchSkills(skill.branch)) {
+    const last = ctx.input.progress.states[s.id].lastDate;
+    if (last && (!branchLast || last > branchLast)) branchLast = last;
+  }
   const climber = ctx.input.schedule.includes('climb');
   const score =
     BRANCH_WEIGHT[skill.branch] +
@@ -275,7 +315,13 @@ function maintenanceCandidate(skill: Skill, note?: string): Candidate {
 }
 
 function itemSeconds(c: Candidate): number {
-  return estimateSeconds(c.skill, c.sets, c.target);
+  // A max test is timed up to the next rank.
+  return estimateSeconds(c.skill, c.sets, c.test ? Math.max(c.target, c.test.value) : c.target);
+}
+
+/** One more set of an exercise: the work, set-up and the rest before it. */
+function setSeconds(c: Candidate): number {
+  return estimateSeconds(c.skill, 2, c.target) - estimateSeconds(c.skill, 1, c.target);
 }
 
 function mobilityCandidates(ctx: Context): Candidate[] {
@@ -285,10 +331,98 @@ function mobilityCandidates(ctx: Context): Candidate[] {
   return m ? [maintenanceCandidate(m)] : [];
 }
 
+const recovering = (skill: Skill) => skill.stress.filter((s) => RECOVERING.includes(s));
+
+/** What the hard work in a session loads, so tomorrow rests it. */
+function loadedBy(chosen: Candidate[]): Set<Stress> {
+  return new Set(chosen.filter((c) => !c.light).flatMap((c) => recovering(c.skill)));
+}
+
+/**
+ * How good a skill is for a max test, lower first: how far up its own rank ladder you are (0 at its first rank, 1 at its
+ * last), plus a little per tier. Easier skills come first, unless a harder one is lower down its ladder.
+ */
+export function testScore(skill: Skill, value: number, peers?: Peers): number {
+  const ladder = rungs(skill, peers);
+  const reached = ladder.filter((r) => value >= r.value).length;
+  const position = ladder.length > 1 ? Math.max(0, reached - 1) / (ladder.length - 1) : 0;
+  return position + skill.tier * TEST_TIER_WEIGHT;
+}
+
+/**
+ * A mastered skill to test your max on: one that can still rank up, wasn't tested lately, and only works muscle
+ * groups the session already trains, so tomorrow's plan stays the same. Stretches aren't tested.
+ */
+function testCandidate(ctx: Context, chosen: Candidate[]): Candidate | undefined {
+  const { progress, date, peers } = ctx.input;
+  const loaded = loadedBy(chosen);
+  const used = new Set(chosen.map((c) => c.skill.id));
+  let best: { skill: Skill; score: number; value: number; rung: Rung } | undefined;
+  for (const skill of SKILLS) {
+    if (skill.branch === 'mobility' || progress.status[skill.id] !== 'mastered' || used.has(skill.id)) continue;
+    if (!hasGear(skill, ctx.gear) || isBlocked(skill, ctx.blocked) || !recovering(skill).every((s) => loaded.has(s))) continue;
+    const st = progress.states[skill.id];
+    if (st.lastTest && daysBetween(st.lastTest, date) < RETEST_DAYS) continue;
+    const value = rankValue(skill, st);
+    const rung = nextRung(skill, value, peers);
+    if (!rung) continue;
+    const score = testScore(skill, value, peers);
+    if (!best || score < best.score || (score === best.score && skill.id < best.skill.id)) best = { skill, score, value, rung };
+  }
+  if (!best) return undefined;
+  return { skill: best.skill, role: roleOf(best.skill), score: 0, sets: 1, target: best.value, test: best.rung };
+}
+
+/**
+ * One more exercise for an Advanced session: the best unlocked skill that only works muscle groups the session already
+ * trains, from a different line of the tree than what's planned in its branch where possible.
+ */
+function extraExercise(ctx: Context, chosen: Candidate[], seconds: number): Candidate | undefined {
+  const loaded = loadedBy(chosen);
+  const used = new Set(chosen.map((c) => c.skill.id));
+  const options: Candidate[] = [];
+  for (const b of BRANCHES) {
+    if (b.id === 'mobility') continue;
+    for (const s of rankBranch(b.id, ctx)) {
+      if (used.has(s.id) || !recovering(s).every((x) => loaded.has(x))) continue;
+      const sameLane = chosen.some((c) => c.skill.branch === s.branch && c.skill.lane === s.lane);
+      const c = candidate(s, ctx, sameLane ? -1.5 : 0);
+      if (itemSeconds(c) <= seconds) options.push(c);
+    }
+  }
+  return options.sort((a, b) => b.score - a.score || a.skill.id.localeCompare(b.skill.id))[0];
+}
+
+/**
+ * Fills an Advanced session's extra time: a max test first, then one more exercise, or an extra set on the main
+ * exercises when no exercise fits.
+ */
+function addAdvanced(ctx: Context, chosen: Candidate[], seconds: number): void {
+  const test = testCandidate(ctx, chosen);
+  if (test && itemSeconds(test) <= seconds) {
+    chosen.push(test);
+    seconds -= itemSeconds(test);
+  }
+  const exercise = extraExercise(ctx, chosen, seconds);
+  if (exercise) {
+    chosen.push({ ...exercise, extra: 'exercise' });
+    return;
+  }
+  // Goal steps you're behind on already have an extra set.
+  const main = chosen.filter((c) => (c.role === 'strength' || c.role === 'skill') && !c.light && !c.test && !c.push).sort((a, b) => b.score - a.score);
+  for (const c of main.slice(0, 2)) {
+    if (setSeconds(c) > seconds) continue;
+    seconds -= setSeconds(c);
+    c.sets += 1;
+    c.extra = 'set';
+  }
+}
+
 const CATCH_UP: Record<PushLevel, string> = { 0: '', 1: ' · catching up: extra set', 2: ' · catching up: extra set, bigger jumps' };
 
 function reasonFor(c: Candidate, ctx: Context): string {
   if (c.note) return c.note;
+  if (c.test) return `Max test: one all-out set. Next rank: ${RANKS[c.test.rank].name} at ${formatValue(c.skill, c.test.value)}`;
   const st = ctx.input.progress.states[c.skill.id];
   const goal = ctx.goalFor.get(c.skill.id);
   if (c.role === 'maintenance') return `Everything unlocked in ${getBranch(c.skill.branch).name} is mastered. Keep it sharp.`;
@@ -302,8 +436,11 @@ function reasonFor(c: Candidate, ctx: Context): string {
 }
 
 const ORDER: Record<Role, number> = { skill: 0, strength: 1, maintenance: 2, mobility: 4 };
+const EXTRA: Record<NonNullable<Candidate['extra']>, string> = { exercise: ' · Advanced: one more exercise', set: ' · Advanced: extra set' };
 
 function orderKey(c: Candidate): number {
+  // Max tests go before the strength work, while you're fresh.
+  if (c.test) return 0.5;
   if (c.role === 'strength') return c.skill.branch === 'core' ? 3 : c.skill.measure === 'hold' ? 1 : 1.5;
   return ORDER[c.role];
 }
@@ -316,9 +453,10 @@ function toItems(chosen: Candidate[], ctx: Context): PlanItem[] {
       sets: c.sets,
       target: c.target,
       role: c.role,
-      reason: reasonFor(c, ctx),
+      reason: reasonFor(c, ctx) + (c.extra ? EXTRA[c.extra] : ''),
       ...(c.light ? { light: true } : {}),
       ...(c.push === 2 ? { fast: true } : {}),
+      ...(c.test ? { test: true, rankUpAt: c.test.value } : {}),
     }));
 }
 
@@ -552,6 +690,16 @@ function trainDayPlan(ctx: Context): Plan {
     }
   }
   if (!chosen.length) notes.push('Everything you can train needs a rest today, so it’s stretching only.');
+  else if (ctx.advanced) {
+    // Time the Advanced extras don't use isn't passed on, so the session stays about ADVANCED_MINUTES longer.
+    addAdvanced(ctx, chosen, ctx.advanced);
+    const added = [
+      chosen.some((c) => c.test) && 'a max test',
+      chosen.some((c) => c.extra === 'exercise') && 'one more exercise',
+      chosen.some((c) => c.extra === 'set') && 'an extra set on your main exercises',
+    ].filter(Boolean);
+    if (added.length) notes.push(`Advanced session: ${added.join(', then ')}.`);
+  }
 
   if (stretch) {
     chosen.push(stretch);
@@ -586,9 +734,12 @@ export function buildPlan(input: RoutineInput): Plan {
   );
   const behind = day === 'train' ? input.goals.filter((g) => (levels[g] ?? 0) > 0 && [g, ...ancestorsOf(g)].some((id) => pushedToday.has(id))) : [];
   const level = Math.max(0, ...behind.map((g) => levels[g] ?? 0)) as PushLevel;
+  const minutes = sessionMinutes(input, input.date) + PUSH_MINUTES[level];
+  const advanced = input.advanced && canGoAdvanced(input, input.date) ? Math.max(0, Math.min(ADVANCED_MINUTES, ADVANCED_CAP - minutes)) * 60 : 0;
   const ctx: Context = {
     input,
-    minutes: sessionMinutes(input, input.date) + PUSH_MINUTES[level],
+    minutes,
+    advanced,
     gear,
     blocked,
     goalFor: goalMap(input.goals, input.progress),
@@ -597,5 +748,6 @@ export function buildPlan(input: RoutineInput): Plan {
   };
   if (day === 'climb') return climbDayPlan(ctx);
   if (day === 'rest') return restDayPlan(ctx);
-  return trainDayPlan(ctx);
+  const plan = trainDayPlan(ctx);
+  return advanced ? { ...plan, advanced: true } : plan;
 }

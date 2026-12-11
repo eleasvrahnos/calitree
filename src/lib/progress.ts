@@ -1,3 +1,4 @@
+import type { Peers } from './profile';
 import { type RankUps, rankUps } from './ranks';
 import { type Skill, SKILLS, ancestorsOf, descendantsOf, findSkill } from './skills';
 
@@ -21,6 +22,8 @@ export interface LoggedExercise {
   belowStandard?: boolean;
   /** Planned with faster targets to catch up on a goal date: a successful session moves the target one step further. */
   fast?: boolean;
+  /** A max test: one all-out set that only counts toward your best set and rank, not your target or mastery. */
+  test?: boolean;
 }
 
 export interface WorkoutLog {
@@ -30,7 +33,12 @@ export interface WorkoutLog {
   finishedAt: number;
   day: DayType;
   exercises: LoggedExercise[];
+  /** A max test logged from a skill's page on its own, not a workout. */
+  testOnly?: boolean;
 }
+
+/** Workouts, leaving out max tests logged on their own. */
+export const isWorkout = (log: WorkoutLog) => !log.testOnly;
 
 export interface SkillState {
   /** Per-set target for the next session. */
@@ -43,6 +51,8 @@ export interface SkillState {
   rankBest: number;
   sessions: number;
   lastDate?: string;
+  /** Date of your last max test. */
+  lastTest?: string;
   mastered: boolean;
   /** Date it was mastered, or undefined when you marked it yourself. */
   masteredOn?: string;
@@ -58,6 +68,20 @@ export interface Progress {
 
 /** Skills you marked as "I can already do this", with the date you marked them. */
 export type ManualMastery = Record<string, string>;
+
+/**
+ * Best single sets you reported when finding your level, by skill, with when you reported them. They aren't workouts: they
+ * set your best set and your target without counting as training.
+ */
+export type Placement = Record<string, { value: number; date: string; at: number }>;
+
+/** Three sets in a row come out at about this share of your best single set. */
+export const SET_SHARE = 0.7;
+
+/** The per-set target to start from after a best single set of `value`. */
+export function placedTarget(skill: Skill, value: number): number {
+  return Math.min(skill.standard.value, Math.max(1, Math.round(value * SET_SHARE)));
+}
 
 export function meetsStandard(skill: Skill, ex: Pick<LoggedExercise, 'values' | 'belowStandard'>): boolean {
   return !ex.belowStandard && ex.values.filter((v) => v >= skill.standard.value).length >= skill.standard.sets;
@@ -117,6 +141,14 @@ export function initialState(skill: Skill): SkillState {
 
 export function applyResult(skill: Skill, state: SkillState, ex: LoggedExercise, date: string): SkillState {
   if (!ex.values.length) return state;
+  if (ex.test) {
+    return {
+      ...state,
+      best: Math.max(state.best, ...ex.values),
+      rankBest: ex.belowStandard ? state.rankBest : Math.max(state.rankBest, ...ex.values),
+      lastTest: date,
+    };
+  }
   const met = meetsStandard(skill, ex);
   const streak = met ? state.streak + 1 : 0;
   const newlyMastered = !state.mastered && streak >= MASTERY_SESSIONS;
@@ -137,19 +169,42 @@ export function sortLogs(logs: WorkoutLog[]): WorkoutLog[] {
   return [...logs].sort((a, b) => a.date.localeCompare(b.date) || a.startedAt - b.startedAt);
 }
 
-/** Replays every logged workout to work out targets, streaks, mastery and what's unlocked. */
-export function computeProgress(logs: WorkoutLog[], manual: ManualMastery = {}): Progress {
+/**
+ * Replays every logged workout, and the best sets you reported in between, to work out targets, streaks, mastery and
+ * what's unlocked.
+ */
+export function computeProgress(logs: WorkoutLog[], manual: ManualMastery = {}, placement: Placement = {}): Progress {
   const states: Record<string, SkillState> = {};
   for (const s of SKILLS) {
     states[s.id] = initialState(s);
     if (manual[s.id]) states[s.id] = { ...states[s.id], mastered: true, manual: true, target: s.standard.value };
   }
+  const placed = Object.entries(placement).sort(([, a], [, b]) => a.date.localeCompare(b.date) || a.at - b.at);
+  let nextPlaced = 0;
+  /** Applies reported best sets from before `date` and `at`, or all that are left. */
+  const placeBefore = (date?: string, at = 0) => {
+    for (; nextPlaced < placed.length; nextPlaced++) {
+      const [id, p] = placed[nextPlaced];
+      if (date !== undefined && (p.date > date || (p.date === date && p.at >= at))) return;
+      const skill = findSkill(id);
+      if (!skill) continue;
+      const st = states[id];
+      states[id] = {
+        ...st,
+        best: Math.max(st.best, p.value),
+        rankBest: Math.max(st.rankBest, p.value),
+        target: st.mastered ? st.target : placedTarget(skill, p.value),
+      };
+    }
+  };
   for (const log of sortLogs(logs)) {
+    placeBefore(log.date, log.startedAt);
     for (const ex of log.exercises) {
       const skill = findSkill(ex.skillId);
       if (skill) states[skill.id] = applyResult(skill, states[skill.id], ex, log.date);
     }
   }
+  placeBefore();
   // Mastering a skill means you can do what it builds on, including steps added to the tree after you mastered it.
   for (const s of SKILLS) {
     if (!states[s.id].mastered) continue;
@@ -185,6 +240,7 @@ export interface ExerciseResult {
   newTarget: number;
   metStandard: boolean;
   streak: number;
+  test?: boolean;
 }
 
 export interface WorkoutSummary {
@@ -194,8 +250,8 @@ export interface WorkoutSummary {
   rankUps: RankUps;
 }
 
-/** What changed because of one finished workout. */
-export function summarize(before: Progress, after: Progress, log: WorkoutLog): WorkoutSummary {
+/** What changed because of one finished workout. Rank-ups compare with your peers, if you compare with them. */
+export function summarize(before: Progress, after: Progress, log: WorkoutLog, peers?: Peers): WorkoutSummary {
   const exercises: ExerciseResult[] = [];
   for (const ex of log.exercises) {
     const skill = findSkill(ex.skillId);
@@ -205,15 +261,16 @@ export function summarize(before: Progress, after: Progress, log: WorkoutLog): W
       values: ex.values,
       oldTarget: before.states[skill.id].target,
       newTarget: after.states[skill.id].target,
-      metStandard: meetsStandard(skill, ex),
+      metStandard: !ex.test && meetsStandard(skill, ex),
       streak: after.states[skill.id].streak,
+      ...(ex.test ? { test: true } : {}),
     });
   }
   return {
     exercises,
     mastered: SKILLS.filter((s) => before.status[s.id] !== 'mastered' && after.status[s.id] === 'mastered'),
     unlocked: SKILLS.filter((s) => before.status[s.id] === 'locked' && after.status[s.id] === 'unlocked'),
-    rankUps: rankUps(before, after),
+    rankUps: rankUps(before, after, peers),
   };
 }
 

@@ -338,7 +338,7 @@ main {
   bottom: 0;
   z-index: 20;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   padding-bottom: env(safe-area-inset-bottom);
   background: color-mix(in srgb, var(--bg) 92%, transparent);
   backdrop-filter: blur(10px);
@@ -486,6 +486,41 @@ main {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
+/* Normal or Advanced session on Today. */
+.session-pick {
+  margin: 8px 0 4px;
+}
+
+.session-pick p {
+  margin: 6px 0 0;
+}
+
+/* "Test my max" on a skill's page. */
+.max-test {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  background: var(--elev);
+  border-radius: 12px;
+}
+
+.max-test p {
+  margin: 0 0 8px;
+}
+
+.max-test-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.max-test-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
 .toggle {
   cursor: pointer;
 }
@@ -526,6 +561,31 @@ main {
 .toggle > span {
   flex: 1;
   min-width: 0;
+}
+
+.toggle.disabled {
+  cursor: default;
+}
+
+.toggle input[type='checkbox']:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Number inputs in "About you" in Settings. */
+.number-fields,
+.number-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.number-fields {
+  gap: 10px;
+}
+
+.number-field input {
+  width: 5.5rem;
 }
 
 .start-bar {
@@ -805,6 +865,11 @@ button.week-day {
   gap: 8px;
 }
 
+/* Showing the estimate rather than a date you picked. */
+.goal-date-input input.estimated {
+  color: var(--muted);
+}
+
 /* ---------- Tree ---------- */
 
 .tree-head {
@@ -857,6 +922,18 @@ button.week-day {
 
 .legend .icon {
   color: var(--warn);
+}
+
+.legend .legend-estimate .icon {
+  color: var(--muted);
+}
+
+.legend .legend-max .icon {
+  box-sizing: content-box;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--bg);
 }
 
 .legend-swatch {
@@ -969,6 +1046,18 @@ button.week-day {
   color: var(--muted);
 }
 
+.node-eta {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+.node.goal .node-eta {
+  color: var(--accent-text);
+}
+
 .node-needs {
   display: flex;
   flex-direction: column;
@@ -1038,6 +1127,33 @@ button.week-day {
   background: var(--branch);
 }
 
+/* From "Show in tree": a ring set apart from the node's own border pulses a few times, then fades. */
+.node-flash {
+  outline: 3px solid transparent;
+  outline-offset: 5px;
+  animation: node-flash 2.4s ease-in-out;
+}
+
+@keyframes node-flash {
+  0%,
+  25%,
+  50%,
+  75% {
+    outline-color: var(--branch);
+    outline-offset: 5px;
+    background: color-mix(in srgb, var(--branch) 32%, var(--card));
+  }
+  12.5%,
+  37.5%,
+  62.5% {
+    outline-color: color-mix(in srgb, var(--branch) 40%, transparent);
+    outline-offset: 9px;
+  }
+  100% {
+    outline-color: transparent;
+  }
+}
+
 /* ---------- Skill dialog ---------- */
 
 .dialog-body h3 {
@@ -1053,6 +1169,11 @@ button.week-day {
   flex-wrap: wrap;
   gap: 6px;
   margin-bottom: 10px;
+}
+
+.skill-tags .show-in-tree {
+  margin-left: auto;
+  padding: 2px 0;
 }
 
 .status-chip.status-mastered {
@@ -1549,6 +1670,83 @@ button.week-day {
   color: var(--warn);
 }
 
+/* ---------- Finding your level ---------- */
+
+.find-level {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.find-level p {
+  flex: 1;
+  margin: 0;
+}
+
+.placement .figure {
+  margin-top: 4px;
+}
+
+.placement-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0;
+}
+
+.dialog-body .placement-name {
+  margin: 8px 0 2px;
+  font-size: 1.15rem;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text);
+}
+
+.placement-question {
+  margin: 14px 0 10px;
+  font-weight: 600;
+}
+
+.placement-answers {
+  display: flex;
+  gap: 8px;
+}
+
+.placement-answers .btn {
+  flex: 1;
+}
+
+.placement-nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.placement-summary {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.placement-summary li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+@media (max-width: 480px) {
+  .find-level {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .schedule {
   list-style: none;
   margin: 8px 0;
@@ -1799,6 +1997,18 @@ button.week-day {
   fill: var(--muted);
 }
 
+.fig-strap {
+  stroke: var(--muted);
+  stroke-width: 1.3;
+  opacity: 0.6;
+}
+
+.fig-ring {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.8;
+}
+
 .fig-body,
 .fig-ghost {
   fill: none;
@@ -1874,6 +2084,34 @@ button.week-day {
   border-color: transparent;
   background: linear-gradient(100deg, #f6c453, #f07acb 50%, #7fb8f5);
   color: #23122b;
+}
+
+.rank-badge.max:not(.rank-transcendent),
+:root[data-theme='light'] .rank-badge.max:not(.rank-transcendent) {
+  border-color: var(--rank);
+  background: var(--rank);
+  color: #1a1612;
+}
+
+.rank-badge.max {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--rank) 50%, transparent);
+}
+
+.rank-max {
+  margin-left: 1px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(26, 22, 18, 0.82);
+  color: var(--rank);
+  font-size: 0.78em;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.rank-transcendent .rank-max {
+  background: #23122b;
+  color: #fff;
 }
 
 .rank-ladder {
@@ -1975,4 +2213,357 @@ button.week-day {
 .celebrate.ranked {
   background: color-mix(in srgb, #a26df0 14%, transparent);
   color: color-mix(in srgb, #a26df0 70%, var(--text));
+}
+
+.rank-emblem {
+  display: block;
+  width: 80px;
+  height: 60px;
+  overflow: visible;
+}
+
+.emblem-light {
+  stop-color: color-mix(in srgb, var(--rank) 50%, #fff);
+}
+
+.emblem-mid {
+  stop-color: var(--rank);
+}
+
+.emblem-dark {
+  stop-color: color-mix(in srgb, var(--rank) 55%, #000);
+}
+
+.rank-emblem.rank-transcendent .emblem-light {
+  stop-color: #f6c453;
+}
+
+.rank-emblem.rank-transcendent .emblem-dark {
+  stop-color: #7fb8f5;
+}
+
+.emblem-outer,
+.emblem-feather {
+  stroke: color-mix(in srgb, var(--rank) 45%, #000);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.emblem-inner {
+  fill: color-mix(in srgb, var(--rank) 28%, #16120e);
+  stroke: color-mix(in srgb, var(--rank) 50%, #fff);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.emblem-glyph {
+  color: color-mix(in srgb, var(--rank) 45%, #fff);
+}
+
+.rank-emblem.max {
+  filter: drop-shadow(0 0 7px color-mix(in srgb, var(--rank) 60%, transparent));
+}
+
+.emblem-ray-in {
+  stop-color: var(--rank);
+  stop-opacity: 0.75;
+}
+
+.emblem-ray-out {
+  stop-color: var(--rank);
+  stop-opacity: 0;
+}
+
+.rank-emblem.max .emblem-inner {
+  fill: color-mix(in srgb, var(--rank) 70%, #fff);
+  stroke: color-mix(in srgb, var(--rank) 40%, #000);
+}
+
+.rank-emblem.max .emblem-glyph {
+  color: #1a1612;
+}
+
+.rank-emblem.unranked .emblem-outer {
+  fill: var(--elev);
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.rank-emblem.unranked.locked .emblem-outer {
+  fill: none;
+  stroke-dasharray: 4 3;
+}
+
+.rank-emblem.unranked .emblem-glyph {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+/* ---------- Skills ---------- */
+
+.skill-search-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.skill-search {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.skill-search > .icon {
+  position: absolute;
+  left: 12px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.skill-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 40px 10px 38px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--input);
+  appearance: none;
+}
+
+.skill-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+.skill-search .icon-btn {
+  position: absolute;
+  right: 0;
+  width: 42px;
+  height: 42px;
+  color: var(--muted);
+}
+
+.skill-search-row select {
+  flex-shrink: 0;
+}
+
+.rank-summary {
+  margin: 8px 0 14px;
+}
+
+.rank-summary-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.rank-dist {
+  display: flex;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 4px;
+  background: var(--elev);
+  overflow: hidden;
+}
+
+.rank-dist span {
+  background: var(--rank);
+}
+
+.rank-dist .rank-transcendent {
+  background: linear-gradient(90deg, #f6c453, #f07acb, #7fb8f5);
+}
+
+.skill-filter {
+  display: flex;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.skill-filter button {
+  flex: 1;
+  justify-content: center;
+  gap: 4px;
+  padding: 7px 4px;
+  font-size: 0.85rem;
+}
+
+.skill-filter-count {
+  font-size: 0.85em;
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+.skill-group {
+  margin-bottom: 20px;
+}
+
+.skill-group-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 3px solid var(--branch);
+}
+
+.skill-group-head > .muted {
+  margin-left: auto;
+  font-weight: 400;
+}
+
+.skill-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+}
+
+.skill-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 6px 9px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.skill-card:hover {
+  transform: translateY(-1px);
+}
+
+.skill-card.ranked {
+  border-color: color-mix(in srgb, var(--rank) 45%, var(--border));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--rank) 18%, var(--card)), var(--card) 85%);
+}
+
+.skill-card.status-locked {
+  border-style: dashed;
+  background: var(--input);
+}
+
+.skill-card.status-locked .skill-card-name {
+  color: var(--muted);
+}
+
+/* The highest rank a skill gives: a solid border and glow in the rank's color, a lit-up center and a "Max" tab. */
+.skill-card.max {
+  border: 2px solid var(--rank);
+  padding: 9px 5px 8px;
+  background:
+    radial-gradient(circle at 50% 28%, color-mix(in srgb, var(--rank) 30%, transparent), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--rank) 24%, var(--card)), var(--card) 90%);
+  box-shadow:
+    0 0 14px color-mix(in srgb, var(--rank) 40%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--rank) 18%, transparent);
+}
+
+.skill-card.max.rank-transcendent {
+  border-color: transparent;
+  background:
+    radial-gradient(circle at 50% 28%, color-mix(in srgb, var(--rank) 30%, transparent), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, var(--rank) 24%, var(--card)), var(--card) 90%) padding-box,
+    linear-gradient(100deg, #f6c453, #f07acb 50%, #7fb8f5) border-box;
+}
+
+.skill-card-max {
+  position: absolute;
+  top: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 9px 2px;
+  border-radius: 0 0 8px 8px;
+  background: var(--rank);
+  color: #1a1612;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1.3;
+  text-transform: uppercase;
+}
+
+.rank-transcendent .skill-card-max {
+  background: linear-gradient(100deg, #f6c453, #f07acb 50%, #7fb8f5);
+  color: #23122b;
+}
+
+.skill-card > .dot {
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  width: 7px;
+  height: 7px;
+}
+
+.skill-card-goal {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  color: var(--warn);
+}
+
+.skill-card-name {
+  margin-top: 2px;
+  font-weight: 700;
+  font-size: 0.84rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.skill-card-rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.skill-card.ranked .skill-card-rank {
+  color: color-mix(in srgb, var(--rank) 80%, var(--text));
+}
+
+:root[data-theme='light'] .skill-card.ranked .skill-card-rank:not(.rank-transcendent) {
+  color: color-mix(in srgb, var(--rank) 60%, var(--text));
+}
+
+.skill-card .skill-card-rank.rank-transcendent {
+  background: linear-gradient(100deg, #f6c453, #f07acb 50%, #7fb8f5);
+  background-clip: text;
+  color: transparent;
+}
+
+.skill-card-rank.rank-transcendent .icon {
+  color: #f07acb;
+}
+
+.skill-card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.68rem;
+  color: var(--muted);
+}
+
+.skill-card.status-mastered .skill-card-status {
+  color: var(--good);
+}
+
+.skill-card.status-unlocked .skill-card-status {
+  color: var(--accent-text);
 }

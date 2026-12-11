@@ -9,6 +9,8 @@ const PATHS: Record<string, string[]> = {
   today: ['M8 2v4', 'M16 2v4', 'M3 10h18', 'M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z'],
   tree: ['M6 3v12', 'M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M18 9a9 9 0 0 1-9 9'],
   history: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 6v6l4 2'],
+  skills: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M14 14h7v7h-7z', 'M3 14h7v7H3z'],
+  search: ['M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z', 'M21 21l-4.35-4.35'],
   timer: ['M10 2h4', 'M12 14l3-3', 'M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16z'],
   plus: ['M12 5v14', 'M5 12h14'],
   minus: ['M5 12h14'],
@@ -30,6 +32,7 @@ const PATHS: Record<string, string[]> = {
   moon: ['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z'],
   bolt: ['M13 2L3 14h9l-1 8 10-12h-9l1-8z'],
   gem: ['M6 3h12l4 6-10 12L2 9z', 'M2 9h20', 'M10 3L8 9l4 12 4-12-2-6'],
+  crown: ['M3 7l4.5 4.5L12 4l4.5 7.5L21 7l-2 11H5L3 7z', 'M5 21h14'],
 };
 
 export type IconName = keyof typeof PATHS;

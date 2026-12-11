@@ -28,8 +28,13 @@ human flag), plus household things like a chair, a wall or a towel. Some need di
   sessions in a row** and the skill is mastered, which unlocks what comes after it. Some skills, mostly stretches, also
   have a position to reach, like fingertips on your toes with straight knees. Their workout card has a **Reached the
   position** tick: the hold time still goes up without it, but the session only counts toward mastery when it's ticked.
-- **Starting point:** tick what you can already do (everything it builds on is ticked too), set your week and pick goals.
-  You can also mark any skill in the tree with **I can already do this**.
+- **Starting point:** set your week, pick goals, then **Find my level**: for each goal and each branch's main line it asks
+  whether you can do a skill at all, homing in on the hardest one you can do, then how many you can do of it (with
+  **Try it now** when you're not sure). Everything before it counts as mastered; the skill itself counts as mastered when
+  your best set is about 1.4× its standard (three sets come out at about 70% of a max), otherwise its target starts at
+  70% of your best set. It's also in **Settings → Find my level**, like after a break. Or tick what you can already do
+  yourself (everything it builds on is ticked too). You can also mark any skill in the tree with **I can already do
+  this**.
 - **A workout every day** that adapts to your progress, your week and yesterday's training. See below. Once you've saved
   today's workout, the home screen shows what you did instead of planning another session.
 - **Goals:** pick skills to work toward, including the splits. Every step on the way to them gets priority (in the
@@ -41,14 +46,26 @@ human flag), plus household things like a chair, a wall or a towel. Some need di
   skill rank in it. The skill's page shows the full ladder (e.g. pull-ups: Gold at 1, Platinum at 6, Diamond at 12…),
   the tree shows each skill's rank and the home screen shows your rank per branch. Easy skills stop at a lower rank, so
   higher ranks come from harder skills. Mastered skills (including ones you ticked) count at their standard; sets where
-  you didn't reach a stretch's position don't count. Results show any new rank after a workout.
+  you didn't reach a stretch's position don't count. Results show any new rank after a workout. To go for a higher rank,
+  tap **Test my max** on a skill's page and log one all-out set: it can raise your rank but doesn't change your target
+  or mastery, and like any hard set, the muscles it works rest the next day. Advanced sessions include one too (below).
+- **About you:** in Settings you can add your sex, birth year, height and weight (metric or imperial). All optional and
+  kept on the device; height and weight are just for your records. With sex or birth year filled in, you can turn on
+  **Compare ranks with people like you**: push-ups, knee push-ups, pull-ups, chin-ups, dead hangs, planks, side
+  planks, sit-ups and squats then rank against your sex and age group (e.g. women aged 30–39) instead of adults in
+  general, scaled from published fitness norms. Other skills have no data by sex and age, so they keep the usual
+  ladder. It's off by default.
+- **Skills tab:** every skill as a card with a rank emblem (it grows wings at higher ranks; at the highest rank the
+  skill gives, the card glows and gets a crown and a **Max** tab), its rank and whether it's mastered, unlocked or locked. Search by name ("pullup",
+  "pull up" and "hspu" all work), filter by status and branch, and sort by tree order, highest rank or name. The top
+  shows how many skills you've ranked and how they spread across the ranks.
 - **Workout screen:** steppers pre-filled with your targets, a tick per set that starts the **rest timer**, a
   full-screen **hold timer** for static skills (3-second lead-in, beeps at your target), Easy/Good/Hard per exercise,
   and warm-up, shoulder-care and cool-down checklists. You do the exercises and sets you're given; if you go past the
   target, raise the number on that set. A workout in progress survives closing the app.
 - **Results** after each workout: next targets, skills that met the standard, anything newly mastered or unlocked, and
   new ranks.
-- **History:** every workout, with delete. Targets and mastery are recalculated from your history, so deleting a
+- **History:** every workout and max test, with delete. Targets and mastery are recalculated from your history, so deleting a
   workout undoes its effect.
 - Works offline, dark/light theme, export/import a backup file.
 
@@ -57,6 +74,14 @@ human flag), plus household things like a chair, a wall or a towel. Some need di
 You set each weekday as **Train**, **Climb** or **Rest** in Settings, and the session length follows from the day: about
 45 minutes on training days, 40 the day before climbing, 25 after climbing and 20 on rest days. That's enough to progress
 without wearing you out for the wall.
+
+On regular training days (not the day before climbing), the home screen lets you pick **Normal** or **Advanced**.
+Advanced is about 10 minutes longer: first a **max test**, one all-out set of a mastered skill that can still rank up,
+then **one more exercise** that only works muscle groups the session already trains, so tomorrow's plan stays the same.
+If no exercise fits, the main exercises get an extra set instead. The test goes to the skill that's lowest on its own
+rank ladder, leaning toward easier skills, skips skills tested in the last 3 weeks, and comes before the strength work
+while you're fresh. With catching up on a goal date as well, sessions stop at an hour. Goal-date estimates assume Normal
+sessions, so Advanced ones put you ahead.
 
 Climbing on a different day just once? Tap today or a day later this week under **This week** on the home screen and
 pick Train, Climb or Rest. It changes only that date (shown with a dashed ring), and the plans around it follow: the
@@ -153,7 +178,8 @@ skills (planche, levers, one-arm work, muscle-ups), and 30 s for stretches. The 
 
 ## Your data
 
-Workouts, ticked skills and goals are saved in the browser's IndexedDB on this device; settings and a workout in
+Workouts, ticked skills, goals and the best sets you gave in Find my level are saved in the browser's IndexedDB on this
+device; settings and a workout in
 progress are in `localStorage`. The app asks the browser to keep its data permanently. Data is **per device and
 browser**, so use **Settings → Export backup** and **Import backup** to move it. On iPhone, the Home Screen app has its
 own storage separate from Safari tabs, so train inside the installed app.
@@ -191,7 +217,8 @@ It then opens full-screen like a native app and works offline.
 ## How it works
 
 - Static single-page app: React + TypeScript + Vite, installable as a PWA. No backend, no accounts.
-- Progress is never stored directly: it's recalculated by replaying your workout history on top of the skills you ticked.
+- Progress is never stored directly: it's recalculated by replaying your workout history on top of the skills you ticked,
+  with the best sets you gave in Find my level applied in order between workouts.
 
 | Path | Purpose |
 | --- | --- |
@@ -199,12 +226,14 @@ It then opens full-screen like a native app and works offline.
 | `src/lib/drills.ts` | Warm-up, shoulder-care and cool-down drills that aren't in the tree, and demo links |
 | `src/lib/figures.ts` | The drawings: a few joint positions per exercise, with elbows and knees solved from fixed limb lengths |
 | `src/lib/progress.ts` | Target progression, mastery, replaying history, ticking skills, workout summaries |
+| `src/lib/placement.ts` | Find my level: which skills to ask about, the next question, and what your answers mean |
 | `src/lib/ranks.ts` | The ranks, a skill's rank from your best set, branch ranks and rank-ups (each skill's ladder is in `skills.ts`) |
+| `src/lib/profile.ts` | About you (sex, birth year, height, weight), age groups, and the norms that scale basic skills' ranks for your group |
 | `src/lib/routine.ts` | Building a day's plan from your week, recovery, goals and session length |
 | `src/lib/pace.ts` | Goal dates: when you'd reach a goal at your pace, and how much harder its steps get when you're behind |
 | `src/lib/workout.ts` | A workout in progress and turning it into a history entry |
 | `src/lib/storage.ts` | Settings, today's choices, the workout in progress, IndexedDB data, backups |
-| `src/components/` | UI (Today, TreeView, SkillDialog, DrillDialog, Figure, Workout, ResultsDialog, History, Setup, Settings) |
+| `src/components/` | UI (Today, TreeView, SkillList, SkillDialog, DrillDialog, Figure, RankBadge, RankEmblem, Workout, ResultsDialog, History, Setup, Placement, Settings) |
 
 Training content is general guidance, not medical advice. Stop if something hurts, and build up wrist and finger
 loading gradually.

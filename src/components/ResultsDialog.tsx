@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import { MASTERY_SESSIONS, type WorkoutLog, type WorkoutSummary } from '../lib/progress';
+import { topRank } from '../lib/ranks';
 import { unit } from '../lib/skills';
 import Dialog from './Dialog';
 import Icon from './Icon';
@@ -24,7 +25,7 @@ export default function ResultsDialog({ result, onClose, onOpenSkill }: ResultsD
   return (
     <Dialog
       open
-      title="Workout saved"
+      title={log.testOnly ? 'Max test saved' : 'Workout saved'}
       onClose={onClose}
       footer={
         <button className="btn btn-primary" onClick={onClose}>
@@ -32,17 +33,20 @@ export default function ResultsDialog({ result, onClose, onOpenSkill }: ResultsD
         </button>
       }
     >
-      <div className="results-hero">
-        <div className="results-score" style={{ '--pct': 100 } as CSSProperties}>
-          <span>{sets}</span>
+      {!log.testOnly && (
+        <div className="results-hero">
+          <div className="results-score" style={{ '--pct': 100 } as CSSProperties}>
+            <span>{sets}</span>
+          </div>
+          <div className="results-stats">
+            <strong>
+              {summary.exercises.length} exercises · {sets} sets
+            </strong>
+            <span className="muted">{minutes} min</span>
+          </div>
         </div>
-        <div className="results-stats">
-          <strong>
-            {summary.exercises.length} exercises · {sets} sets
-          </strong>
-          <span className="muted">{minutes} min</span>
-        </div>
-      </div>
+      )}
+      {log.testOnly && !summary.rankUps.skills.length && <p className="muted">No new rank this time. Try again in a few weeks.</p>}
 
       {summary.mastered.length > 0 && (
         <div className="celebrate mastered">
@@ -85,7 +89,7 @@ export default function ResultsDialog({ result, onClose, onOpenSkill }: ResultsD
                 <button className="link-btn" onClick={() => open(r.skill.id)}>
                   {r.skill.name}
                 </button>{' '}
-                <RankBadge rank={r.rank} small />
+                <RankBadge rank={r.rank} small max={r.rank === topRank(r.skill)} />
               </span>
             ))}
           </span>
@@ -121,10 +125,14 @@ export default function ResultsDialog({ result, onClose, onOpenSkill }: ResultsD
                 </span>
               </div>
               <div className="result-right">
-                <span className={`target-change ${diff > 0 ? 'up' : diff < 0 ? 'down' : 'same'}`}>
-                  Next {r.newTarget} {u}
-                  {diff > 0 ? ` (+${diff})` : diff < 0 ? ` (${diff})` : ''}
-                </span>
+                {r.test ? (
+                  <span className="target-change same">Max test</span>
+                ) : (
+                  <span className={`target-change ${diff > 0 ? 'up' : diff < 0 ? 'down' : 'same'}`}>
+                    Next {r.newTarget} {u}
+                    {diff > 0 ? ` (+${diff})` : diff < 0 ? ` (${diff})` : ''}
+                  </span>
+                )}
                 {r.metStandard && r.streak < MASTERY_SESSIONS && (
                   <span className="chip chip-good">
                     Standard met {r.streak}/{MASTERY_SESSIONS}

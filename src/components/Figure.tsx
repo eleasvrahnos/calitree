@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { type Body, FLOOR, type FigureSpec, type P, solve } from '../lib/figures';
 
 const path = (pts: readonly P[]) => pts.map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+const RING = 3.4;
 
 function Person({ body, ghost }: { body: Body; ghost?: boolean }) {
   const s = solve(body);
@@ -49,12 +50,18 @@ export default function Figure({ spec, color, label, small }: { spec?: FigureSpe
       {spec.boxes?.map(([x, y, w]) => (
         <rect key={`${x}-${y}`} x={x} y={y} width={w} height={FLOOR - y} rx={1.5} className="fig-box" />
       ))}
+      {spec.rings?.map(([x, y, top = x]) => (
+        <line key={`${x}-${y}`} x1={top} y1={0} x2={x} y2={y - RING} className="fig-strap" />
+      ))}
       {spec.ghosts?.map((g, i) => (
         <Person key={i} body={g} ghost />
       ))}
       <Person body={spec.body} />
       {spec.line && <line x1={spec.line[0][0]} y1={spec.line[0][1]} x2={spec.line[1][0]} y2={spec.line[1][1]} className="fig-prop-line" />}
       {spec.bar && <circle cx={spec.bar[0]} cy={spec.bar[1]} r={2.6} className="fig-bar" />}
+      {spec.rings?.map(([x, y]) => (
+        <circle key={`${x}-${y}`} cx={x} cy={y} r={RING} className="fig-ring" />
+      ))}
     </svg>
   );
 }

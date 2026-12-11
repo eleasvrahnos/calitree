@@ -105,6 +105,40 @@ describe('manual mastery', () => {
   });
 });
 
+describe('max tests', () => {
+  it('count toward your best set and rank, but not your target, streak or mastery', () => {
+    const manual = markMastered(markMastered({}, 'incline-push-up', '2026-01-01'), 'knee-push-up', '2026-01-01');
+    const test = (values: number[], belowStandard?: boolean): LoggedExercise => ({ ...ex('push-up', values, 8), sets: 1, test: true, belowStandard });
+    const before = computeProgress([], manual).states['push-up'];
+
+    const tested = computeProgress([log('2026-02-01', test([20])), log('2026-02-03', test([20]))], manual);
+    expect(tested.states['push-up']).toEqual({ ...before, best: 20, rankBest: 20, lastTest: '2026-02-03' });
+    expect(tested.status['push-up']).toBe('unlocked');
+
+    // Out of position, it's still your best set but doesn't count toward your rank.
+    expect(computeProgress([log('2026-02-01', test([20], true))], manual).states['push-up']).toMatchObject({ best: 20, rankBest: 0 });
+  });
+});
+
+describe('reported best sets', () => {
+  it('set your target and best set without counting as training, in order with your workouts', () => {
+    const manual = markMastered(markMastered({}, 'incline-push-up', '2026-01-01'), 'knee-push-up', '2026-01-01');
+    const at = (date: string, value: number, t = 0) => ({ 'push-up': { value, date, at: t } });
+
+    const placed = computeProgress([], manual, at('2026-02-01', 10)).states['push-up'];
+    expect(placed).toMatchObject({ target: 7, best: 10, rankBest: 10, sessions: 0, streak: 0 });
+
+    // A workout after it goes on from there; reporting again later, like after a break, resets the target.
+    const workout = log('2026-02-02', ex('push-up', [7, 7, 7], 7));
+    expect(computeProgress([workout], manual, at('2026-02-01', 10)).states['push-up'].target).toBe(8);
+    expect(computeProgress([workout], manual, at('2026-03-01', 4)).states['push-up']).toMatchObject({ target: 3, best: 7 });
+
+    // A mastered skill keeps the standard as its target.
+    const mastered = computeProgress([], markMastered(manual, 'push-up', '2026-01-01'), at('2026-02-01', 10)).states['push-up'];
+    expect(mastered).toMatchObject({ target: 15, best: 10 });
+  });
+});
+
 describe('position standards', () => {
   it('only counts sets toward mastery when you reached the position', () => {
     const touch = (date: string, belowStandard?: boolean) => log(date, { ...ex('toe-touch', [30, 30, 30], 30), belowStandard });

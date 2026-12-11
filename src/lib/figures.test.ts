@@ -55,4 +55,18 @@ describe('figure solving', () => {
     expect(arm[2][0]).toBeCloseTo(70);
     expect(arm[2][1]).toBeCloseTo(50);
   });
+
+  it('draws a limb seen end-on straight to its point, or through a given joint', () => {
+    const s = solve({ sh: [60, 38], hip: [60, 60], hand: { to: [66, 46] }, hand2: { to: [54, 30], joint: [50, 40] }, foot: [65, 90] });
+    expect(s.limbs[3].pts).toEqual([
+      [60, 38],
+      [63, 42],
+      [66, 46],
+    ]);
+    expect(s.limbs[0].pts).toEqual([
+      [60, 38],
+      [50, 40],
+      [54, 30],
+    ]);
+  });
 });

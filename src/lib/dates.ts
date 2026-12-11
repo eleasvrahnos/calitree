@@ -12,19 +12,31 @@ export function parseKey(key: string): Date {
   return new Date(y, m - 1, d, 12);
 }
 
-export function addDays(key: string, n: number): string {
-  const d = parseKey(key);
-  d.setDate(d.getDate() + n);
-  return dateKey(d);
+/** Days since Jan 1, 1970. Date math is done in UTC, which has no daylight saving, and it's quick: estimates do a lot of it. */
+const DAY_NUMBERS = new Map<string, number>();
+function dayNumber(key: string): number {
+  let n = DAY_NUMBERS.get(key);
+  if (n === undefined) {
+    n = Date.UTC(+key.slice(0, 4), +key.slice(5, 7) - 1, +key.slice(8, 10)) / 86_400_000;
+    DAY_NUMBERS.set(key, n);
+  }
+  return n;
 }
 
-/** 0 = Sunday … 6 = Saturday. */
+export function addDays(key: string, n: number): string {
+  const d = new Date((dayNumber(key) + n) * 86_400_000);
+  const m = d.getUTCMonth() + 1;
+  const day = d.getUTCDate();
+  return `${d.getUTCFullYear()}-${m < 10 ? '0' : ''}${m}-${day < 10 ? '0' : ''}${day}`;
+}
+
+/** 0 = Sunday … 6 = Saturday. Jan 1, 1970 was a Thursday. */
 export function weekday(key: string): number {
-  return parseKey(key).getDay();
+  return (((dayNumber(key) + 4) % 7) + 7) % 7;
 }
 
 export function daysBetween(from: string, to: string): number {
-  return Math.round((parseKey(to).getTime() - parseKey(from).getTime()) / 86_400_000);
+  return dayNumber(to) - dayNumber(from);
 }
 
 export const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

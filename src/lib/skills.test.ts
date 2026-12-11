@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SKILLS, ancestorsOf, findSkill } from './skills';
+import { SKILLS, ancestorsOf, findSkill, getSkill, matchesSearch } from './skills';
 
 describe('skill tree data', () => {
   it('has unique ids and only known prerequisites', () => {
@@ -32,5 +32,18 @@ describe('skill tree data', () => {
   it('puts the back lever before the front lever', () => {
     expect(ancestorsOf('front-lever').has('back-lever')).toBe(true);
     expect(ancestorsOf('back-lever').has('front-lever')).toBe(false);
+  });
+});
+
+describe('skill search', () => {
+  it('ignores case, spaces and hyphens, and needs every word', () => {
+    const pullUp = getSkill('pull-up');
+    for (const q of ['Pull-up', 'pull up', 'pullup', ' PULL ', '']) expect(matchesSearch(pullUp, q), q).toBe(true);
+    expect(matchesSearch(pullUp, 'pull push')).toBe(false);
+    expect(matchesSearch(getSkill('l-sit'), 'lsit')).toBe(true);
+  });
+
+  it('also matches the id, for short names like HSPU', () => {
+    expect(matchesSearch(getSkill('wide-hspu'), 'hspu')).toBe(true);
   });
 });
