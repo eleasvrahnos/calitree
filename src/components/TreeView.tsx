@@ -1,9 +1,11 @@
 import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import type { Progress } from '../lib/progress';
+import { branchRanks, rankFor, rankValue } from '../lib/ranks';
 import { updateSettings } from '../lib/storage';
 import { BRANCHES, type BranchId, type Gear, SKILLS, gearAvailability, getBranch, getSkill, missingGear } from '../lib/skills';
-import { type Box, roundedPath, routeEdge } from '../lib/treeEdges';
+import { type Box, edgePaths } from '../lib/treeEdges';
 import Icon from './Icon';
+import RankBadge from './RankBadge';
 
 interface TreeViewProps {
   progress: Progress;
@@ -64,6 +66,7 @@ export default function TreeView({ progress, goals, gear, gymGear, branch, onOpe
   }, [branch, progress]);
 
   const mastered = (ids: string[]) => ids.filter((id) => progress.status[id] === 'mastered').length;
+  const ranks = branchRanks(progress);
 
   const edges = (() => {
     if (!layout) return [];
@@ -74,22 +77,33 @@ export default function TreeView({ progress, goals, gear, gymGear, branch, onOpe
       if (box) rowBottom.set(s.tier, Math.max(rowBottom.get(s.tier) ?? 0, box.y + box.h));
     }
     const taken = new Set(visible.map((s) => `${s.branch}/${s.lane}/${s.tier}`));
+    const pairs = visible.flatMap((s) =>
+      s.requires
+        .map(getSkill)
+        .filter((p) => p.branch === s.branch && boxes[p.id] && boxes[s.id])
+        .map((p) => ({ parent: p, child: s })),
+    );
+    const paths = edgePaths(
+      pairs.map(({ parent: p, child: s }) => ({
+        from: { id: p.id, box: boxes[p.id], lane: p.lane, tier: p.tier },
+        to: { id: s.id, box: boxes[s.id], lane: s.lane, tier: s.tier },
+        grid: {
+          rowBottom: (tier: number) => rowBottom.get(tier) ?? 0,
+          rowGap,
+          columnGap,
+          isFree: (lane: number, tier: number) => !taken.has(`${s.branch}/${lane}/${tier}`),
+        },
+      })),
+      { radius: 10, spacing: 8, hop: 5 },
+    );
     return (
-      visible
-        .flatMap((s) =>
-          s.requires
-            .map(getSkill)
-            .filter((p) => p.branch === s.branch && boxes[p.id] && boxes[s.id])
-            .map((p) => {
-              const points = routeEdge({ box: boxes[p.id], lane: p.lane, tier: p.tier }, { box: boxes[s.id], lane: s.lane, tier: s.tier }, {
-                rowBottom: (tier) => rowBottom.get(tier) ?? 0,
-                rowGap,
-                columnGap,
-                isFree: (lane, tier) => !taken.has(`${s.branch}/${lane}/${tier}`),
-              });
-              return { key: `${p.id}>${s.id}`, d: roundedPath(points, 10), done: progress.status[p.id] === 'mastered', color: getBranch(s.branch).color };
-            }),
-        )
+      pairs
+        .map(({ parent, child }, i) => ({
+          key: `${parent.id}>${child.id}`,
+          d: paths[i],
+          done: progress.status[parent.id] === 'mastered',
+          color: getBranch(child.branch).color,
+        }))
         // Mastered lines go on top where lines overlap.
         .sort((a, b) => Number(a.done) - Number(b.done))
     );
@@ -154,8 +168,11 @@ export default function TreeView({ progress, goals, gear, gymGear, branch, onOpe
                 style={{ gridColumn: `${columnStart.get(b.id)} / span ${lanes}`, '--branch': b.color } as CSSProperties}
               >
                 <strong>{b.name}</strong>
-                <span className="muted small">
-                  {mastered(ids)}/{ids.length}
+                <span className="branch-head-meta">
+                  {ranks[b.id].rank >= 0 && <RankBadge rank={ranks[b.id].rank} small />}
+                  <span className="muted small">
+                    {mastered(ids)}/{ids.length}
+                  </span>
                 </span>
               </div>
             );
@@ -170,6 +187,7 @@ export default function TreeView({ progress, goals, gear, gymGear, branch, onOpe
             const availability = gearAvailability(s, gear, gymGear);
             const missing = missingGear(s, [...gear, ...gymGear]);
             const fill = status === 'mastered' ? 1 : status === 'unlocked' ? Math.min(1, st.target / s.standard.value) : 0;
+            const rank = rankFor(s, rankValue(s, st));
             return (
               <button
                 key={s.id}
@@ -206,6 +224,11 @@ export default function TreeView({ progress, goals, gear, gymGear, branch, onOpe
                     </>
                   )}
                 </span>
+                {rank >= 0 && (
+                  <span className="node-rank">
+                    <RankBadge rank={rank} small />
+                  </span>
+                )}
                 {others.length > 0 && (
                   <span className="node-needs">
                     {others.map((r) => (

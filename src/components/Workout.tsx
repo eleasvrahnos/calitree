@@ -212,6 +212,7 @@ function ExerciseCard({ ex, index, onChange, onSetDone, onTime, onOpenSkill }: C
       </div>
       <p className="muted small felt-hint">
         <strong>{FELT.find((f) => f.value === ex.felt)!.label}:</strong> {feltHint(skill, ex.felt)}
+        {ex.fast && ex.felt !== 'hard' && ' Catching up on a goal date, so the target moves one step more than usual.'}
       </p>
     </section>
   );

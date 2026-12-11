@@ -103,9 +103,11 @@ export interface UserData {
   logs: WorkoutLog[];
   manual: ManualMastery;
   goals: string[];
+  /** The date you want to reach each goal by, if you set one. */
+  goalDates: Record<string, string>;
 }
 
-const EMPTY: UserData = { logs: [], manual: {}, goals: [] };
+const EMPTY: UserData = { logs: [], manual: {}, goals: [], goalDates: {} };
 const db = createStore('calitree', 'kv');
 const DATA_KEY = 'data';
 const dataListeners = new Set<() => void>();
@@ -149,7 +151,16 @@ function current(): UserData {
 export const saveWorkout = (log: WorkoutLog) => save({ ...current(), logs: [...current().logs, log] });
 export const deleteWorkout = (id: string) => save({ ...current(), logs: current().logs.filter((l) => l.id !== id) });
 export const setManual = (manual: ManualMastery) => save({ ...current(), manual });
-export const setGoals = (goals: string[]) => save({ ...current(), goals });
+/** Sets your goals. Dates of goals you removed are dropped. */
+export const setGoals = (goals: string[]) =>
+  save({ ...current(), goals, goalDates: Object.fromEntries(Object.entries(current().goalDates).filter(([g]) => goals.includes(g))) });
+/** Sets the date you want to reach a goal by, or removes it with `null`. */
+export function setGoalDate(goal: string, date: string | null) {
+  const goalDates = { ...current().goalDates };
+  if (date) goalDates[goal] = date;
+  else delete goalDates[goal];
+  return save({ ...current(), goalDates });
+}
 export const resetData = () => save(EMPTY);
 
 export interface Backup {

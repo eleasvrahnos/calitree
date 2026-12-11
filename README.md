@@ -33,12 +33,21 @@ human flag), plus household things like a chair, a wall or a towel. Some need di
 - **A workout every day** that adapts to your progress, your week and yesterday's training. See below. Once you've saved
   today's workout, the home screen shows what you did instead of planning another session.
 - **Goals:** pick skills to work toward, including the splits. Every step on the way to them gets priority (in the
-  session and in the cool-down), and the home screen shows how far along each path you are.
+  session and in the cool-down), and the home screen shows how far along each path you are. Give a goal a **date** and
+  workouts get harder on its steps when you fall behind. See **Goal dates** below.
+- **Ranks:** every skill gives you a rank for your best single set, from **Bronze** through Silver, Gold, Platinum,
+  Diamond, Elite, Master and Grandmaster to **Transcendent**, based on a rough estimate of how adults in general (not
+  athletes) do: Gold is about the top 25%, Elite the top 1%, Transcendent 1 in 100,000. Each branch's rank is your best
+  skill rank in it. The skill's page shows the full ladder (e.g. pull-ups: Gold at 1, Platinum at 6, Diamond at 12…),
+  the tree shows each skill's rank and the home screen shows your rank per branch. Easy skills stop at a lower rank, so
+  higher ranks come from harder skills. Mastered skills (including ones you ticked) count at their standard; sets where
+  you didn't reach a stretch's position don't count. Results show any new rank after a workout.
 - **Workout screen:** steppers pre-filled with your targets, a tick per set that starts the **rest timer**, a
   full-screen **hold timer** for static skills (3-second lead-in, beeps at your target), Easy/Good/Hard per exercise,
   and warm-up, shoulder-care and cool-down checklists. You do the exercises and sets you're given; if you go past the
   target, raise the number on that set. A workout in progress survives closing the app.
-- **Results** after each workout: next targets, skills that met the standard, and anything newly mastered or unlocked.
+- **Results** after each workout: next targets, skills that met the standard, anything newly mastered or unlocked, and
+  new ranks.
 - **History:** every workout, with delete. Targets and mastery are recalculated from your history, so deleting a
   workout undoes its effect.
 - Works offline, dark/light theme, export/import a backup file.
@@ -92,12 +101,36 @@ Pushing gets a little extra priority when you climb. When everything unlocked in
 sets of your hardest skill there to keep it fresh. The plan fits the day's session length: each exercise's time is
 estimated from its sets, work and rest.
 
+### Goal dates
+
+Open a goal in the tree and set **Reach it by**, like the front lever by the end of 2027. The skill's page and the home
+screen then say whether you're on track and roughly when you'd get there.
+
+The estimate adds up what's left on the way: for each step, the target steps up to the standard plus the two sessions
+at the standard, divided by how often your usual week gives that step. For example, with climbing on Tuesday and
+Thursday, bar work only fits on Friday (Saturday rests the pulling), so it's once a week; with **Bar skills after
+climbing** on it's three times. Steps in different branches (like pull-ups and the hollow hold before the tuck front
+lever) count side by side. At first it assumes about two of every three sessions move a target up; once you've trained
+the goal's steps, it goes by how fast your own targets have actually risen.
+
+- **On track:** workouts stay as they are.
+- **Behind by up to a quarter:** every step on the way gets **an extra set**, and training days are 5 minutes longer
+  to fit it.
+- **Further behind:** also **bigger jumps**: after a Good or Easy session the target moves one step more than usual.
+  Training days are 10 minutes longer.
+- **Out of reach**, even with all that: workouts push as hard as they can, and you get a more realistic date to aim for.
+
+Only the goal's unmastered steps get harder, and only when they come up anyway; the day before climbing still has no bar
+work. The extra set is extra practice: targets and mastery go by your best sets, as many as the standard asks for. If a
+step needs equipment you don't have, or your week never gives it, there's no estimate.
+
 ### How targets change
 
 It uses double progression, per skill:
 
 - Hit the target on every set → the target goes up one step (1 rep, or 5 s for most holds; smaller for hard statics).
-  Two steps if it felt **Easy**, none if it felt **Hard**. If your weakest set beat the target, the new target starts there.
+  Two steps if it felt **Easy**, none if it felt **Hard**, and one more while you're catching up on a goal date. If your
+  weakest set beat the target, the new target starts there. An extra set for a goal date doesn't count against you.
 - Miss by a little → same target next time.
 - Miss clearly (average more than a step short) → the target goes down a step.
 - The target stops at the mastery standard. Meet the standard twice in a row to master the skill.
@@ -162,11 +195,13 @@ It then opens full-screen like a native app and works offline.
 
 | Path | Purpose |
 | --- | --- |
-| `src/lib/skills.ts` | The skill tree: branches, skills, standards, cues, and graph helpers |
+| `src/lib/skills.ts` | The skill tree: branches, skills, standards, rank ladders, cues, and graph helpers |
 | `src/lib/drills.ts` | Warm-up, shoulder-care and cool-down drills that aren't in the tree, and demo links |
 | `src/lib/figures.ts` | The drawings: a few joint positions per exercise, with elbows and knees solved from fixed limb lengths |
 | `src/lib/progress.ts` | Target progression, mastery, replaying history, ticking skills, workout summaries |
+| `src/lib/ranks.ts` | The ranks, a skill's rank from your best set, branch ranks and rank-ups (each skill's ladder is in `skills.ts`) |
 | `src/lib/routine.ts` | Building a day's plan from your week, recovery, goals and session length |
+| `src/lib/pace.ts` | Goal dates: when you'd reach a goal at your pace, and how much harder its steps get when you're behind |
 | `src/lib/workout.ts` | A workout in progress and turning it into a history entry |
 | `src/lib/storage.ts` | Settings, today's choices, the workout in progress, IndexedDB data, backups |
 | `src/components/` | UI (Today, TreeView, SkillDialog, DrillDialog, Figure, Workout, ResultsDialog, History, Setup, Settings) |

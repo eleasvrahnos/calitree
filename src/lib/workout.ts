@@ -14,6 +14,8 @@ export interface ActiveExercise {
   role: Role;
   reason: string;
   light?: boolean;
+  /** Faster targets to catch up on a goal date. */
+  fast?: boolean;
   felt: Felt;
   /** Ticked when you reached the position the skill's standard asks for. */
   reached?: boolean;
@@ -52,6 +54,7 @@ export function startWorkout(plan: Plan, now = Date.now()): ActiveWorkout {
       role: i.role,
       reason: i.reason,
       light: i.light,
+      fast: i.fast,
       felt: 'good',
     })),
   };
@@ -81,6 +84,7 @@ export function toLog(w: ActiveWorkout, finishedAt = Date.now()): WorkoutLog {
         values: ex.sets.filter((s) => s.done && s.value > 0).map((s) => s.value),
         felt: ex.felt,
         ...(ex.light ? { light: true } : {}),
+        ...(ex.fast ? { fast: true } : {}),
         ...(getSkill(ex.skillId).standardNote && !ex.reached ? { belowStandard: true } : {}),
       }))
       .filter((ex) => ex.values.length),

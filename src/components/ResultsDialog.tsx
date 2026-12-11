@@ -3,6 +3,7 @@ import { MASTERY_SESSIONS, type WorkoutLog, type WorkoutSummary } from '../lib/p
 import { unit } from '../lib/skills';
 import Dialog from './Dialog';
 import Icon from './Icon';
+import RankBadge from './RankBadge';
 
 interface ResultsDialogProps {
   result: { summary: WorkoutSummary; log: WorkoutLog } | null;
@@ -54,6 +55,37 @@ export default function ResultsDialog({ result, onClose, onOpenSkill }: ResultsD
                 <button className="link-btn" onClick={() => open(s.id)}>
                   {s.name}
                 </button>
+              </span>
+            ))}
+          </span>
+        </div>
+      )}
+      {summary.rankUps.branches.length > 0 && (
+        <div className="celebrate ranked">
+          <Icon name="gem" />
+          <span>
+            New branch rank:{' '}
+            {summary.rankUps.branches.map((b, i) => (
+              <span key={b.branch.id}>
+                {i > 0 && ', '}
+                {b.branch.name} <RankBadge rank={b.rank} small />
+              </span>
+            ))}
+          </span>
+        </div>
+      )}
+      {summary.rankUps.skills.length > 0 && (
+        <div className="celebrate ranked">
+          <Icon name="gem" />
+          <span>
+            New skill rank:{' '}
+            {summary.rankUps.skills.map((r, i) => (
+              <span key={r.skill.id}>
+                {i > 0 && ', '}
+                <button className="link-btn" onClick={() => open(r.skill.id)}>
+                  {r.skill.name}
+                </button>{' '}
+                <RankBadge rank={r.rank} small />
               </span>
             ))}
           </span>

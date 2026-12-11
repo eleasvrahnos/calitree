@@ -92,7 +92,10 @@ export default function Setup({ data, settings }: SetupProps) {
 
       <section className="card">
         <h2>3. Goals</h2>
-        <p className="muted small">Pick a few skills to work toward. Every step on the way to them gets priority in your workouts.</p>
+        <p className="muted small">
+          Pick a few skills to work toward. Every step on the way to them gets priority in your workouts. To set a date for one,
+          open it in the tree afterward.
+        </p>
         <div className="pick-grid">
           {SKILLS.filter((s) => s.milestone).map((s) => {
             const on = goals.includes(s.id);

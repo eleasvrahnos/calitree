@@ -28,4 +28,9 @@ describe('skill tree data', () => {
   it('follows prerequisites across branches', () => {
     expect(ancestorsOf('tuck-front-lever')).toEqual(new Set(['pull-up', 'negative-pull-up', 'scap-pull', 'dead-hang', 'hollow-hold', 'plank']));
   });
+
+  it('puts the back lever before the front lever', () => {
+    expect(ancestorsOf('front-lever').has('back-lever')).toBe(true);
+    expect(ancestorsOf('back-lever').has('front-lever')).toBe(false);
+  });
 });

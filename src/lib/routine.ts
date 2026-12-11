@@ -13,6 +13,8 @@ export interface PlanItem {
   reason: string;
   /** Easy volume that doesn't count toward the rest-day rule. */
   light?: boolean;
+  /** Faster targets to catch up on a goal date. */
+  fast?: boolean;
 }
 
 export interface Drill {
@@ -55,18 +57,27 @@ export interface Week {
   gearChanges?: Record<string, Gear[]>;
 }
 
+/**
+ * How much harder the steps toward a goal get when you're behind on its date (see pace.ts). 1: an extra set, and
+ * training days 5 minutes longer to fit it. 2: also faster targets, and 10 minutes longer.
+ */
+export type PushLevel = 0 | 1 | 2;
+const PUSH_MINUTES: Record<PushLevel, number> = { 0: 0, 1: 5, 2: 10 };
+
 export interface RoutineInput extends Week {
   date: string;
   gear: Gear[];
   climbDaySession: boolean;
   barOnClimbDays: boolean;
   goals: string[];
+  /** How hard to push each goal, from its date. Goals without one aren't pushed. */
+  goalLevels?: Record<string, PushLevel>;
   progress: Progress;
   logs: WorkoutLog[];
 }
 
 /** These need a day off after a hard session. */
-const RECOVERING: Stress[] = ['push', 'pull', 'core', 'legs'];
+export const RECOVERING: Stress[] = ['push', 'pull', 'core', 'legs'];
 const STRESS_NAMES: Partial<Record<Stress, string>> = { push: 'pushing', pull: 'pulling', core: 'core', legs: 'legs' };
 
 const BRANCH_WEIGHT: Record<BranchId, number> = { push: 1, balance: 0.8, core: 0.8, pull: 1, legs: 0.8, mobility: 0 };
@@ -159,6 +170,7 @@ interface Candidate {
   target: number;
   light?: boolean;
   note?: string;
+  push?: PushLevel;
 }
 
 interface Context {
@@ -169,6 +181,10 @@ interface Context {
   blocked: Set<Stress>;
   /** Goal each skill leads to (only for goals not yet mastered). */
   goalFor: Map<string, string>;
+  /** How hard to push each unmastered step toward a goal you're behind on. */
+  pushFor: Map<string, PushLevel>;
+  /** On training days: goals you're behind on with a step you can train today, and the level that sets the extra minutes. */
+  catchUp: { goals: string[]; level: PushLevel };
 }
 
 function goalMap(goals: string[], progress: Progress): Map<string, string> {
@@ -176,6 +192,19 @@ function goalMap(goals: string[], progress: Progress): Map<string, string> {
   for (const g of goals) {
     if (!findSkill(g) || progress.status[g] === 'mastered') continue;
     for (const id of [g, ...ancestorsOf(g)]) if (!out.has(id)) out.set(id, g);
+  }
+  return out;
+}
+
+/** A step on the way to several goals gets the most any of them asks for. */
+function pushMap(goals: string[], levels: Record<string, PushLevel>, progress: Progress): Map<string, PushLevel> {
+  const out = new Map<string, PushLevel>();
+  for (const g of goals) {
+    const level = levels[g] ?? 0;
+    if (!level || !findSkill(g)) continue;
+    for (const id of [g, ...ancestorsOf(g)]) {
+      if (progress.status[id] !== 'mastered' && level > (out.get(id) ?? 0)) out.set(id, level);
+    }
   }
   return out;
 }
@@ -237,7 +266,8 @@ function candidate(skill: Skill, ctx: Context, extra = 0): Candidate {
     skillScore(skill, ctx) +
     (role === 'skill' ? 1 : 0) +
     extra;
-  return { skill, role, score, sets: skill.standard.sets, target: st.target };
+  const push = ctx.pushFor.get(skill.id) ?? 0;
+  return { skill, role, score, sets: skill.standard.sets + (push ? 1 : 0), target: st.target, push };
 }
 
 function maintenanceCandidate(skill: Skill, note?: string): Candidate {
@@ -255,13 +285,15 @@ function mobilityCandidates(ctx: Context): Candidate[] {
   return m ? [maintenanceCandidate(m)] : [];
 }
 
+const CATCH_UP: Record<PushLevel, string> = { 0: '', 1: ' · catching up: extra set', 2: ' · catching up: extra set, bigger jumps' };
+
 function reasonFor(c: Candidate, ctx: Context): string {
   if (c.note) return c.note;
   const st = ctx.input.progress.states[c.skill.id];
   const goal = ctx.goalFor.get(c.skill.id);
   if (c.role === 'maintenance') return `Everything unlocked in ${getBranch(c.skill.branch).name} is mastered. Keep it sharp.`;
-  if (goal === c.skill.id) return 'Your goal';
-  if (goal) return `On the way to ${getSkill(goal).name}`;
+  if (goal === c.skill.id) return `Your goal${CATCH_UP[c.push ?? 0]}`;
+  if (goal) return `On the way to ${getSkill(goal).name}${CATCH_UP[c.push ?? 0]}`;
   if (st.streak > 0) return 'Meet the standard once more to master it';
   if (!st.sessions) return 'Newly unlocked';
   if (c.role === 'skill') return 'Skill practice, best done fresh';
@@ -286,6 +318,7 @@ function toItems(chosen: Candidate[], ctx: Context): PlanItem[] {
       role: c.role,
       reason: reasonFor(c, ctx),
       ...(c.light ? { light: true } : {}),
+      ...(c.push === 2 ? { fast: true } : {}),
     }));
 }
 
@@ -481,6 +514,12 @@ function trainDayPlan(ctx: Context): Plan {
     const names = yesterday.map((s) => STRESS_NAMES[s]).join(' and ');
     notes.push(`You trained ${names} yesterday, so ${yesterday.length > 1 ? 'they rest' : 'it rests'} today.`);
   }
+  const { goals, level } = ctx.catchUp;
+  if (level) {
+    const names = goals.map((g) => getSkill(g).name).join(' and ');
+    const extra = level === 2 ? 'an extra set and bigger jumps' : 'an extra set';
+    notes.push(`You’re behind on ${names}, so ${goals.length > 1 ? 'their' : 'its'} steps get ${extra}, and today’s session is ${PUSH_MINUTES[level]} minutes longer.`);
+  }
 
   let remaining = ctx.minutes * 60 - WARMUP_SECONDS - FINISHER_SECONDS - COOLDOWN_RESERVE;
 
@@ -538,12 +577,23 @@ export function buildPlan(input: RoutineInput): Plan {
     blocked.add('pull');
     blocked.add('grip');
   }
+  const gear = gearOn(input, input.date);
+  const levels = input.goalLevels ?? {};
+  const pushFor = pushMap(input.goals, levels, input.progress);
+  // Training days get longer only when a step toward a goal you're behind on can be trained today.
+  const pushedToday = new Set(
+    [...pushFor.keys()].filter((id) => input.progress.status[id] === 'unlocked' && hasGear(getSkill(id), gear) && !isBlocked(getSkill(id), blocked)),
+  );
+  const behind = day === 'train' ? input.goals.filter((g) => (levels[g] ?? 0) > 0 && [g, ...ancestorsOf(g)].some((id) => pushedToday.has(id))) : [];
+  const level = Math.max(0, ...behind.map((g) => levels[g] ?? 0)) as PushLevel;
   const ctx: Context = {
     input,
-    minutes: sessionMinutes(input, input.date),
-    gear: gearOn(input, input.date),
+    minutes: sessionMinutes(input, input.date) + PUSH_MINUTES[level],
+    gear,
     blocked,
     goalFor: goalMap(input.goals, input.progress),
+    pushFor,
+    catchUp: { goals: behind, level },
   };
   if (day === 'climb') return climbDayPlan(ctx);
   if (day === 'rest') return restDayPlan(ctx);

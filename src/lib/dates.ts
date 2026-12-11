@@ -37,3 +37,13 @@ export function formatDay(key: string): string {
 export function formatLongDay(key: string): string {
   return parseKey(key).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 }
+
+/** "Dec 31, 2027" */
+export function formatDate(key: string): string {
+  return parseKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/** "Mar 2028" */
+export function formatMonth(key: string): string {
+  return parseKey(key).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+}

@@ -1,11 +1,14 @@
 import { type CSSProperties, useState } from 'react';
-import { WEEKDAYS, WEEKDAYS_SHORT, addDays, dateKey, formatLongDay, weekday } from '../lib/dates';
+import { WEEKDAYS, WEEKDAYS_SHORT, addDays, dateKey, formatDate, formatLongDay, weekday } from '../lib/dates';
+import { describePace, goalPaces } from '../lib/pace';
 import { type DayType, type Progress, goalProgress } from '../lib/progress';
+import { branchRanks, formatValue, rankValue } from '../lib/ranks';
 import { type Drill, type Plan, type Week, buildPlan, dayTypeOn, gearOn, noPullOn, pullDaysPerWeek } from '../lib/routine';
 import { type Settings, type UserData, changeDay, changeDayGear } from '../lib/storage';
-import { GEAR, type Gear, ancestorsOf, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
+import { BRANCHES, GEAR, type Gear, ancestorsOf, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
 import type { ActiveWorkout } from '../lib/workout';
 import Icon, { type IconName } from './Icon';
+import RankBadge from './RankBadge';
 
 interface TodayProps {
   data: UserData;
@@ -153,8 +156,10 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
     progress,
     logs: data.logs,
   };
-  const plan = buildPlan({ ...input, date });
-  const tomorrow = buildPlan({ ...input, date: addDays(date, 1) });
+  const paces = goalPaces({ ...input, date }, data.goals, data.goalDates);
+  const goalLevels = Object.fromEntries(Object.entries(paces).map(([g, p]) => [g, p.level]));
+  const plan = buildPlan({ ...input, goalLevels, date });
+  const tomorrow = buildPlan({ ...input, goalLevels, date: addDays(date, 1) });
 
   const doneToday = data.logs.filter((l) => l.date === date);
   // Once today's workout is saved, show what you did instead of planning another session.
@@ -164,6 +169,7 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   const pullDays = pullDaysPerWeek(settings.schedule);
   const goals = data.goals.filter((g) => progress.status[g] !== undefined);
+  const ranks = branchRanks(progress);
 
   return (
     <div className="page today">
@@ -318,13 +324,17 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
           </a>
         </div>
         {goals.length === 0 && (
-          <p className="muted small">Tap any skill in the tree and choose “Make it a goal”. Today’s workout will lean toward it.</p>
+          <p className="muted small">
+            Tap any skill in the tree and choose “Make it a goal”. Today’s workout will lean toward it. Give it a date and workouts get
+            harder if you fall behind.
+          </p>
         )}
         <ul className="goal-list">
           {goals.map((g) => {
             const skill = getSkill(g);
             const { done, total } = goalProgress(progress, g);
             const next = [...ancestorsOf(g), g].map(getSkill).filter((s) => progress.status[s.id] === 'unlocked');
+            const pace = paces[g];
             return (
               <li key={g} style={{ '--branch': getBranch(skill.branch).color } as CSSProperties}>
                 <button className="goal-row" onClick={() => onOpenSkill(g)}>
@@ -338,6 +348,11 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
                 <div className="bar">
                   <div className="bar-fill" style={{ width: `${(done / total) * 100}%` }} />
                 </div>
+                {pace && pace.status !== 'done' && (
+                  <p className={`small goal-pace pace-${pace.status}`}>
+                    <strong>By {formatDate(data.goalDates[g])}.</strong> {describePace(pace)}
+                  </p>
+                )}
                 {next.length > 0 && progress.status[g] !== 'mastered' && (
                   <p className="muted small">Working on: {next.map((s) => s.name).join(', ')}</p>
                 )}
@@ -345,6 +360,31 @@ export default function Today({ data, progress, settings, active, onOpenSkill, o
             );
           })}
         </ul>
+      </section>
+
+      <section className="card">
+        <div className="section-head">
+          <h2>Ranks</h2>
+          <span className="muted small">Your best skill in each branch</span>
+        </div>
+        <ul className="rank-list">
+          {BRANCHES.map((b) => {
+            const { rank, skill } = ranks[b.id];
+            return (
+              <li key={b.id} style={{ '--branch': b.color } as CSSProperties}>
+                <button className="rank-row" disabled={!skill} onClick={() => skill && onOpenSkill(skill.id)}>
+                  <span className="dot" />
+                  <span className="rank-branch">{b.name}</span>
+                  <span className="muted small rank-from">
+                    {skill ? `${skill.name} · ${formatValue(skill, rankValue(skill, progress.states[skill.id]))}` : 'Not ranked yet'}
+                  </span>
+                  {skill && <RankBadge rank={rank} />}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="muted small">Rough estimates compared with adults in general. Tap a branch to see its skill’s ranks.</p>
       </section>
     </div>
   );

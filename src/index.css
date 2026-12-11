@@ -103,6 +103,7 @@ select {
 
 input[type='text'],
 input[type='number'],
+input[type='date'],
 select {
   background: var(--input);
   border: 1px solid var(--border);
@@ -772,6 +773,38 @@ button.week-day {
   color: var(--warn);
 }
 
+.goal-list .goal-pace {
+  margin-top: 2px;
+}
+
+.goal-pace {
+  color: var(--muted);
+}
+
+.pace-behind strong,
+.pace-outOfReach strong,
+.goal-date .pace-behind,
+.goal-date .pace-outOfReach {
+  color: var(--warn);
+}
+
+.goal-date {
+  margin: 4px 0 8px;
+  padding: 4px 12px 8px;
+  background: var(--elev);
+  border-radius: 12px;
+}
+
+.goal-date p {
+  margin: 0;
+}
+
+.goal-date-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 /* ---------- Tree ---------- */
 
 .tree-head {
@@ -856,8 +889,9 @@ button.week-day {
   --node-col: 136px;
   position: relative;
   display: grid;
-  column-gap: 10px;
-  row-gap: 28px;
+  column-gap: 16px;
+  /* Room for up to three parallel lines between rows (see treeEdges.ts). */
+  row-gap: 34px;
   width: max-content;
   margin: 0 auto;
 }
@@ -1806,4 +1840,139 @@ button.week-day {
   margin: 2px 0 8px;
   font-weight: 600;
   text-decoration: none;
+}
+
+/* ---------- Ranks ---------- */
+
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--rank) 50%, transparent);
+  background: color-mix(in srgb, var(--rank) 16%, transparent);
+  color: color-mix(in srgb, var(--rank) 80%, var(--text));
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+:root[data-theme='light'] .rank-badge:not(.rank-transcendent) {
+  color: color-mix(in srgb, var(--rank) 60%, var(--text));
+}
+
+.rank-badge.small {
+  gap: 3px;
+  padding: 0 6px;
+  font-size: 0.68rem;
+}
+
+.rank-badge.rank-transcendent {
+  border-color: transparent;
+  background: linear-gradient(100deg, #f6c453, #f07acb 50%, #7fb8f5);
+  color: #23122b;
+}
+
+.rank-ladder {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+
+.rank-ladder li {
+  display: grid;
+  grid-template-columns: 6.8rem auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--border);
+  opacity: 0.55;
+}
+
+.rank-ladder li:first-child {
+  border-top: none;
+}
+
+.rank-ladder li.reached,
+.rank-ladder li.current {
+  opacity: 1;
+}
+
+.rank-ladder li.current {
+  border-radius: 8px;
+  border-color: transparent;
+  background: var(--elev);
+}
+
+.rank-ladder li.current + li {
+  border-top-color: transparent;
+}
+
+.rank-ladder li > span:last-child {
+  text-align: right;
+}
+
+.rank-ladder .rank-badge {
+  justify-self: start;
+}
+
+.node-rank {
+  display: flex;
+  margin-top: 3px;
+}
+
+.branch-head-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rank-list {
+  list-style: none;
+  margin: 0 0 6px;
+  padding: 0;
+}
+
+.rank-list li {
+  border-top: 1px solid var(--border);
+}
+
+.rank-list li:first-child {
+  border-top: none;
+}
+
+.rank-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 0;
+  background: none;
+  border: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rank-row:disabled {
+  cursor: default;
+}
+
+.rank-branch {
+  font-weight: 700;
+}
+
+.rank-from {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.celebrate.ranked {
+  background: color-mix(in srgb, #a26df0 14%, transparent);
+  color: color-mix(in srgb, #a26df0 70%, var(--text));
 }

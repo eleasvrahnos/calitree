@@ -1,3 +1,4 @@
+import { type RankUps, rankUps } from './ranks';
 import { type Skill, SKILLS, ancestorsOf, descendantsOf, findSkill } from './skills';
 
 export type Felt = 'easy' | 'good' | 'hard';
@@ -18,6 +19,8 @@ export interface LoggedExercise {
   light?: boolean;
   /** You didn't reach the position the standard asks for (like fingertips on your toes), so it can't count toward mastery. */
   belowStandard?: boolean;
+  /** Planned with faster targets to catch up on a goal date: a successful session moves the target one step further. */
+  fast?: boolean;
 }
 
 export interface WorkoutLog {
@@ -36,6 +39,8 @@ export interface SkillState {
   streak: number;
   /** Best single set ever logged. */
   best: number;
+  /** Best single set where you reached the position the standard asks for. Your rank in the skill is based on it. */
+  rankBest: number;
   sessions: number;
   lastDate?: string;
   mastered: boolean;
@@ -84,19 +89,22 @@ export function feltHint(skill: Skill, felt: Felt): string {
 
 /**
  * Double progression: hit the target on every planned set and the target grows by one step
- * (two if it felt easy, none if it felt hard). If your weakest set beat the target, the new target
- * starts there. Clearly missing the target (average more than one step short) lowers it by a step.
- * The target never goes past the mastery standard.
+ * (two if it felt easy, none if it felt hard, one more with faster targets). If your weakest set beat the target, the new
+ * target starts there. Clearly missing the target (average more than one step short) lowers it by a step.
+ * The target never goes past the mastery standard. An extra set beyond the standard's is extra practice: only your best
+ * sets, as many as the standard asks for, count.
  */
-export function nextTarget(skill: Skill, ex: Pick<LoggedExercise, 'sets' | 'target' | 'values' | 'felt'>): number {
-  const { target, values, felt } = ex;
-  if (!values.length) return target;
+export function nextTarget(skill: Skill, ex: Pick<LoggedExercise, 'sets' | 'target' | 'values' | 'felt' | 'fast'>): number {
+  const { target, felt } = ex;
+  if (!ex.values.length) return target;
+  const counted = Math.min(ex.sets, skill.standard.sets);
+  const values = [...ex.values].sort((a, b) => b - a).slice(0, counted);
   const low = Math.min(...values);
   const avg = values.reduce((a, b) => a + b, 0) / values.length;
   let next = target;
-  if (values.length >= ex.sets && low >= target) {
-    const bump = felt === 'easy' ? 2 * skill.step : felt === 'hard' ? 0 : skill.step;
-    next = Math.max(target + bump, low);
+  if (values.length >= counted && low >= target) {
+    const steps = felt === 'easy' ? 2 : felt === 'hard' ? 0 : 1;
+    next = Math.max(target + (steps && ex.fast ? steps + 1 : steps) * skill.step, low);
   } else if (target - avg > skill.step) {
     next = target - skill.step;
   }
@@ -104,7 +112,7 @@ export function nextTarget(skill: Skill, ex: Pick<LoggedExercise, 'sets' | 'targ
 }
 
 export function initialState(skill: Skill): SkillState {
-  return { target: skill.start, streak: 0, best: 0, sessions: 0, mastered: false, manual: false };
+  return { target: skill.start, streak: 0, best: 0, rankBest: 0, sessions: 0, mastered: false, manual: false };
 }
 
 export function applyResult(skill: Skill, state: SkillState, ex: LoggedExercise, date: string): SkillState {
@@ -117,6 +125,7 @@ export function applyResult(skill: Skill, state: SkillState, ex: LoggedExercise,
     target: nextTarget(skill, { ...ex, target: state.target }),
     streak,
     best: Math.max(state.best, ...ex.values),
+    rankBest: ex.belowStandard ? state.rankBest : Math.max(state.rankBest, ...ex.values),
     sessions: state.sessions + 1,
     lastDate: date,
     mastered: state.mastered || newlyMastered,
@@ -182,6 +191,7 @@ export interface WorkoutSummary {
   exercises: ExerciseResult[];
   mastered: Skill[];
   unlocked: Skill[];
+  rankUps: RankUps;
 }
 
 /** What changed because of one finished workout. */
@@ -203,6 +213,7 @@ export function summarize(before: Progress, after: Progress, log: WorkoutLog): W
     exercises,
     mastered: SKILLS.filter((s) => before.status[s.id] !== 'mastered' && after.status[s.id] === 'mastered'),
     unlocked: SKILLS.filter((s) => before.status[s.id] === 'locked' && after.status[s.id] === 'unlocked'),
+    rankUps: rankUps(before, after),
   };
 }
 

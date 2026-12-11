@@ -1,13 +1,16 @@
 import type { CSSProperties } from 'react';
 import { dateKey, formatDay } from '../lib/dates';
+import { describePace, goalPace } from '../lib/pace';
 import { MASTERY_SESSIONS, type Progress, markMastered, unmarkMastered } from '../lib/progress';
-import { type UserData, setGoals, setManual, useSettings } from '../lib/storage';
+import { type UserData, setGoalDate, setGoals, setManual, useSettings } from '../lib/storage';
+import { RANKS, formatValue, nextRung, rankFor, rankValue, rungs } from '../lib/ranks';
 import { GEAR, childrenOf, demoQuery, findSkill, formatRest, formatSets, gearAvailability, getBranch, getSkill, missingGear, unit } from '../lib/skills';
 import { figureFor } from '../lib/figures';
 import DemoLink from './DemoLink';
 import Dialog from './Dialog';
 import Figure from './Figure';
 import Icon from './Icon';
+import RankBadge from './RankBadge';
 
 interface SkillDialogProps {
   skillId: string | null;
@@ -42,6 +45,9 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
   const st = progress.states[skill.id];
   const branch = getBranch(skill.branch);
   const goal = data.goals.includes(skill.id);
+  const today = dateKey();
+  const goalDate = data.goalDates[skill.id];
+  const pace = goal && goalDate ? goalPace({ ...settings, progress, date: today }, skill.id, goalDate) : null;
   const history = data.logs
     .flatMap((l) => l.exercises.filter((e) => e.skillId === skill.id).map((e) => ({ date: l.date, values: e.values, at: l.startedAt })))
     .sort((a, b) => b.date.localeCompare(a.date) || b.at - a.at)
@@ -53,9 +59,13 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
   const missing = missingGear(skill, settings.gear)
     .map((g) => g.short)
     .join(' and ');
+  const rankedOn = rankValue(skill, st);
+  const rank = rankFor(skill, rankedOn);
+  const next = nextRung(skill, rankedOn);
+  const ladder = rungs(skill);
 
   const toggleGoal = () => void setGoals(goal ? data.goals.filter((g) => g !== skill.id) : [...data.goals, skill.id]);
-  const markDone = () => void setManual(markMastered(data.manual, skill.id, dateKey()));
+  const markDone = () => void setManual(markMastered(data.manual, skill.id, today));
   const unmark = () => void setManual(unmarkMastered(data.manual, skill.id));
 
   return (
@@ -86,6 +96,7 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
           <span className="dot" /> {branch.name}
         </span>
         <span className={`chip status-chip status-${status}`}>{STATUS_LABEL[status]}</span>
+        {rank >= 0 && <RankBadge rank={rank} />}
         {skill.milestone && (
           <span className="chip">
             <Icon name="trophy" size={12} /> Milestone
@@ -98,6 +109,25 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
         ))}
       </div>
       <p>{skill.summary}</p>
+      {goal && status !== 'mastered' && (
+        <div className="goal-date">
+          <label className="option">
+            <span>
+              Reach it by
+              <span className="muted small block">Optional. If you fall behind, its steps get harder.</span>
+            </span>
+            <span className="goal-date-input">
+              <input type="date" value={goalDate ?? ''} min={today} onChange={(e) => void setGoalDate(skill.id, e.target.value || null)} />
+              {goalDate && (
+                <button className="link-btn small" onClick={() => void setGoalDate(skill.id, null)}>
+                  Clear
+                </button>
+              )}
+            </span>
+          </label>
+          {pace && <p className={`small goal-pace pace-${pace.status}`}>{describePace(pace)}</p>}
+        </div>
+      )}
       {availability === 'climbDays' && (
         <p className="muted small">
           Needs {missing}, so it comes up on climbing days, when you have your gym’s equipment. To use it on another day, tap that day
@@ -168,6 +198,41 @@ export default function SkillDialog({ skillId, progress, data, onClose, onOpenSk
           ))}
         </ul>
       )}
+
+      <h3>Rank</h3>
+      <p>
+        {rank >= 0 ? (
+          <>
+            <RankBadge rank={rank} /> from {st.rankBest >= rankedOn ? 'your best set' : 'the standard, since it’s mastered'},{' '}
+            {formatValue(skill, rankedOn)}.{' '}
+          </>
+        ) : (
+          'Not ranked yet. '
+        )}
+        {next ? (
+          <>
+            Next: {RANKS[next.rank].name} at {formatValue(skill, next.value)}.
+          </>
+        ) : rank < RANKS.length - 1 ? (
+          'That’s the highest rank this skill gives; harder skills in the tree go further.'
+        ) : (
+          'That’s the highest rank there is.'
+        )}
+      </p>
+      <ol className="rank-ladder">
+        {ladder.map((r) => (
+          <li key={r.rank} className={r.rank === rank ? 'current' : r.rank < rank ? 'reached' : ''}>
+            <RankBadge rank={r.rank} small />
+            <strong>{formatValue(skill, r.value)}</strong>
+            <span className="muted small">{RANKS[r.rank].odds}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="muted small">
+        Rough estimates compared with adults in general, not athletes. Ranks go by your best single set
+        {skill.perSide ? ' on your weaker side' : ''}
+        {skill.standardNote ? ', counting only sets where you reached the position' : ''}.
+      </p>
 
       {skill.requires.length > 0 && (
         <>

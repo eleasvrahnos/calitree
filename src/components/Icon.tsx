@@ -29,6 +29,7 @@ const PATHS: Record<string, string[]> = {
   mountain: ['M8 3l4 8 5-5 5 15H2L8 3z'],
   moon: ['M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z'],
   bolt: ['M13 2L3 14h9l-1 8 10-12h-9l1-8z'],
+  gem: ['M6 3h12l4 6-10 12L2 9z', 'M2 9h20', 'M10 3L8 9l4 12 4-12-2-6'],
 };
 
 export type IconName = keyof typeof PATHS;

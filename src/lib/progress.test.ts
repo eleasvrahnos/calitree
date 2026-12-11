@@ -45,6 +45,20 @@ describe('nextTarget', () => {
     expect(nextTarget(pushUp, ex('push-up', [10, 10], 8))).toBe(8);
     expect(nextTarget(pushUp, ex('push-up', [20, 20, 20], 14))).toBe(15);
   });
+
+  it('moves one step further with faster targets, except when it felt hard', () => {
+    const fast = (values: number[], felt: LoggedExercise['felt']) => ({ ...ex('push-up', values, 8, felt), fast: true });
+    expect(nextTarget(pushUp, fast([8, 8, 8], 'good'))).toBe(10);
+    expect(nextTarget(pushUp, fast([8, 8, 8], 'easy'))).toBe(11);
+    expect(nextTarget(pushUp, fast([8, 8, 8], 'hard'))).toBe(8);
+  });
+
+  it('counts only your best sets when an extra set was planned', () => {
+    const extra = (values: number[]) => ({ ...ex('push-up', values, 8), sets: 4 });
+    expect(nextTarget(pushUp, extra([8, 8, 8, 6]))).toBe(9);
+    expect(nextTarget(pushUp, extra([8, 8, 8]))).toBe(9);
+    expect(nextTarget(pushUp, extra([8, 8, 6, 5]))).toBe(8);
+  });
 });
 
 describe('computeProgress', () => {
