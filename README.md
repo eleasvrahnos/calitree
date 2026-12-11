@@ -15,7 +15,8 @@ human flag), plus household things like a chair, a wall or a towel. Some need di
   (bar), Legs and Mobility.
   Each skill unlocks when you've mastered what it needs, sometimes from another branch (the tuck front lever needs
   pull-ups *and* the hollow body hold). Tap any skill for a drawing of it, how to do it, form cues, the standard to
-  master it, your history, what it needs and what it unlocks.
+  master it, your history, what it needs and what it unlocks. Drag to move around the tree and pinch to zoom (on a
+  computer, hold Ctrl and scroll); the buttons in the corner zoom in and out or fit the whole tree on screen.
 - **Explanations and visuals for everything:** every skill and every warm-up, shoulder-care and cool-down drill has a
   how-to, form cues, a simple drawing of the key position (with a faint second position for movements, like the bottom
   of a push-up) and a **Watch a demo** link that opens a YouTube search for it. Tap any drill name on the home or

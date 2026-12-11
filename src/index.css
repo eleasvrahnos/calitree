@@ -872,7 +872,28 @@ button.week-day {
 
 /* ---------- Tree ---------- */
 
+/* The tree fills the screen between the bars; you drag and zoom around inside it instead of scrolling the page. */
+.app.route-tree {
+  height: 100dvh;
+}
+
+.route-tree main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tree-page {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 .tree-head {
+  flex: none;
+  /* Auto margins stop it stretching in the column, and the chips would make it as wide as they are. */
+  width: 100%;
   padding-bottom: 4px;
 }
 
@@ -955,28 +976,114 @@ button.week-day {
   border: 1px dashed var(--muted);
 }
 
+/* Only with a mouse or trackpad: on touch screens you pinch. */
+.tree-hint {
+  display: none;
+  margin: 6px 0 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tree-hint {
+    display: block;
+  }
+}
+
+.tree-viewport {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
 .tree-scroll {
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 8px 16px 32px;
-  -webkit-overflow-scrolling: touch;
+  height: 100%;
+  overflow: auto;
+  /* Extra room at the bottom so the last row can scroll clear of the zoom buttons. */
+  padding: 8px 16px 64px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  /* TreeView handles dragging and pinching, so the browser doesn't pan or zoom the page here. */
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.tree-scroll.panning,
+.tree-scroll.panning * {
+  cursor: grabbing;
+}
+
+/* Takes the zoomed size of the tree, so scrolling reaches all of it. */
+.tree-canvas {
+  position: relative;
+  margin: 0 auto;
 }
 
 .tree-grid {
   --node-col: 136px;
-  position: relative;
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
   display: grid;
   column-gap: 16px;
   /* Room for up to three parallel lines between rows (see treeEdges.ts). */
   row-gap: 34px;
   width: max-content;
-  margin: 0 auto;
 }
 
 @media (min-width: 900px) {
   .tree-grid {
     --node-col: 158px;
   }
+}
+
+.tree-zoom {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card) 90%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: var(--shadow);
+}
+
+.tree-zoom .icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+}
+
+.tree-zoom .icon-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.tree-zoom-level {
+  min-width: 3.2rem;
+  height: 38px;
+  padding: 0 4px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.tree-zoom-level:not(:disabled):hover {
+  background: var(--elev);
+}
+
+.tree-zoom-level:disabled {
+  cursor: default;
 }
 
 .tree-edges {

@@ -28,6 +28,8 @@ export interface Settings {
   sound: boolean;
   setupDone: boolean;
   treeBranch: BranchId | 'all';
+  /** How far the tree is zoomed, 1 being full size. */
+  treeZoom: number;
   /** About you. All optional. */
   profile: Profile;
   units: Units;
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   setupDone: false,
   treeBranch: 'all',
+  treeZoom: 1,
   profile: {},
   units: DEFAULT_UNITS,
   rankPeers: false,
