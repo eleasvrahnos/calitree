@@ -1801,6 +1801,12 @@ button.week-day {
   width: min(640px, calc(100vw - 20px));
 }
 
+/* The page behind an open dialog doesn't scroll; the gutter stops it shifting when its scrollbar hides. */
+html:has(.dialog[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
 .dialog::backdrop {
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(2px);
@@ -1826,6 +1832,7 @@ button.week-day {
 
 .dialog-body {
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 4px 20px 16px;
 }
 
