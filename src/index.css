@@ -1782,14 +1782,18 @@ button.week-day {
 
 /* ---------- Dialog ---------- */
 
+/* The installed app draws under the status bar and home indicator, so dialogs centre between the safe areas. */
 .dialog {
+  --dialog-max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  top: env(safe-area-inset-top);
+  bottom: env(safe-area-inset-bottom);
   border: none;
   padding: 0;
   background: var(--card);
   color: var(--text);
   border-radius: 18px;
   width: min(520px, calc(100vw - 20px));
-  max-height: calc(100dvh - 32px);
+  max-height: var(--dialog-max-height);
   box-shadow: var(--shadow);
 }
 
@@ -1805,7 +1809,7 @@ button.week-day {
 .dialog-inner {
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 32px);
+  max-height: var(--dialog-max-height);
 }
 
 .dialog-header {
