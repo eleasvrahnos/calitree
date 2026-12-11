@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { DRILLS } from './drills';
 import { AWAITING_DRAWINGS, type Body, FIGURES, solve } from './figures';
 import { SKILLS, findSkill } from './skills';
+import * as core from './skills-core';
+import * as handstand from './skills-handstand';
+import * as levers from './skills-levers';
+import * as planche from './skills-planche';
+import * as pull from './skills-pull';
 
 const points = (b: Body) => {
   const s = solve(b);
@@ -30,7 +35,17 @@ describe('figures', () => {
       expect(FIGURES[id], id).toBeUndefined();
     }
   });
+});
 
+describe('skill section files', () => {
+  it('only patches and demos skills that exist', () => {
+    for (const section of [handstand, planche, core, pull, levers]) {
+      for (const id of [...Object.keys(section.PATCHES), ...Object.keys(section.DEMO)]) expect(findSkill(id), id).toBeDefined();
+    }
+  });
+});
+
+describe('figure solving', () => {
   it('keeps limb lengths fixed when solving elbows and knees', () => {
     const s = solve({ sh: [60, 38], hip: [60, 60], hand: [70, 50], foot: [65, 90] });
     const len = (a: readonly number[], b: readonly number[]) => Math.hypot(a[0] - b[0], a[1] - b[1]);

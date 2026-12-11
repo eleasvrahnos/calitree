@@ -1,3 +1,9 @@
+import * as core from './skills-core';
+import * as handstand from './skills-handstand';
+import * as levers from './skills-levers';
+import * as planche from './skills-planche';
+import * as pull from './skills-pull';
+
 export type BranchId = 'push' | 'balance' | 'core' | 'pull' | 'legs' | 'mobility';
 export type Measure = 'reps' | 'hold';
 /**
@@ -68,8 +74,24 @@ export interface Skill {
 }
 
 /** Lane and tier can be left out: the skill is then placed just below its prerequisites (see `place`). */
-type SkillDef = Omit<Skill, 'requires' | 'stress' | 'step' | 'restSec' | 'gear' | 'lane' | 'tier'> &
+export type SkillDef = Omit<Skill, 'requires' | 'stress' | 'step' | 'restSec' | 'gear' | 'lane' | 'tier'> &
   Partial<Pick<Skill, 'requires' | 'stress' | 'step' | 'restSec' | 'gear' | 'lane' | 'tier'>>;
+
+/** A change to a skill defined elsewhere, so each section file only edits itself. */
+export interface SkillPatch {
+  addRequires?: string[];
+  removeRequires?: string[];
+  /** Fields to replace, like a clearer name or summary. */
+  set?: Partial<Omit<SkillDef, 'id' | 'requires'>>;
+}
+
+/** One section of the skill list, kept in its own file (skills-*.ts). */
+export interface SkillSection {
+  DEFS: SkillDef[];
+  PATCHES: Record<string, SkillPatch>;
+  /** YouTube search terms for skills whose name alone doesn't find good demos. */
+  DEMO: Record<string, string>;
+}
 
 const DEFAULT_STRESS: Record<BranchId, Stress[]> = {
   push: ['push', 'wrist'],
@@ -1944,7 +1966,26 @@ function place(defs: SkillDef[]): (SkillDef & { lane: number; tier: number })[] 
   });
 }
 
-export const SKILLS: Skill[] = place(DEFS).map((d) => ({
+const SECTIONS: SkillSection[] = [handstand, planche, core, pull, levers];
+
+/** Skills from the section files. They don't have drawings yet. */
+export const SECTION_SKILL_IDS: string[] = SECTIONS.flatMap((s) => s.DEFS.map((d) => d.id));
+
+function applyPatches(defs: SkillDef[]): SkillDef[] {
+  const out = new Map(defs.map((d) => [d.id, d]));
+  for (const section of SECTIONS) {
+    for (const [id, p] of Object.entries(section.PATCHES)) {
+      const d = out.get(id);
+      if (!d) throw new Error(`Patch for unknown skill: ${id}`);
+      const requires = (d.requires ?? []).filter((r) => !p.removeRequires?.includes(r));
+      for (const r of p.addRequires ?? []) if (!requires.includes(r)) requires.push(r);
+      out.set(id, { ...d, ...p.set, requires });
+    }
+  }
+  return defs.map((d) => out.get(d.id)!);
+}
+
+export const SKILLS: Skill[] = place(applyPatches([...DEFS, ...SECTIONS.flatMap((s) => s.DEFS)])).map((d) => ({
   ...d,
   requires: d.requires ?? [],
   gear: d.gear ?? [],
@@ -2038,7 +2079,7 @@ const DEMO_QUERIES: Record<string, string> = {
 
 /** YouTube search terms for a demo of this skill. */
 export function demoQuery(skill: Skill): string {
-  return DEMO_QUERIES[skill.id] ?? `${skill.name} tutorial`;
+  return DEMO_QUERIES[skill.id] ?? SECTIONS.find((s) => s.DEMO[skill.id])?.DEMO[skill.id] ?? `${skill.name} tutorial`;
 }
 
 /** "90 s", "2 min", "2 min 30 s". */

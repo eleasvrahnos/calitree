@@ -1,3 +1,5 @@
+import { SECTION_SKILL_IDS } from './skills';
+
 /**
  * Outline drawings of every skill and drill. A body is a few joint positions in a 120 × 100 box (the floor is at
  * y = 94, y grows downward). Elbows and knees are solved from fixed limb lengths, so proportions stay the same.
@@ -573,6 +575,7 @@ function nordic(): FigureSpec {
 
 /** Skills that don't have a drawing yet. They show a placeholder; remove an id here when its drawing is added. */
 export const AWAITING_DRAWINGS = new Set<string>([
+  ...SECTION_SKILL_IDS,
   // Push
   'knee-push-up',
   'wide-push-up',
