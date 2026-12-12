@@ -38,7 +38,74 @@ export interface ActiveWorkout {
   /** Ticked warm-up, finisher and cool-down drills, as `section:name`. */
   drillsDone: string[];
   exercises: ActiveExercise[];
+  /** The step focus mode is on, by its key. */
+  focusStep?: string;
 }
+
+export type DrillSection = 'warmup' | 'finisher' | 'cooldown';
+
+export const DRILL_SECTIONS: Record<DrillSection, { title: string; note?: string }> = {
+  warmup: { title: 'Warm-up' },
+  finisher: { title: 'Shoulder care' },
+  cooldown: { title: 'Cool-down', note: 'Relaxed stretches. Breathe slowly and sink a little deeper each breath out; never bounce or force it.' },
+};
+
+/** One thing to do in focus mode: a drill, one set of an exercise, or wrapping up. */
+export type WorkoutStep =
+  | { kind: 'drill'; key: string; section: DrillSection; drill: Drill; index: number; count: number }
+  | { kind: 'set'; key: string; ex: number; set: number }
+  | { kind: 'finish'; key: 'finish' };
+
+/** How a ticked drill is stored in `drillsDone`. */
+export function drillKey(section: DrillSection, drill: Drill): string {
+  return `${section}:${drill.name}`;
+}
+
+/** Every step in order: warm-up, each set of each exercise, shoulder care, cool-down, then finishing. */
+export function workoutSteps(w: ActiveWorkout): WorkoutStep[] {
+  const drills = (section: DrillSection, list: Drill[] = []): WorkoutStep[] =>
+    list.map((drill, index) => ({ kind: 'drill', key: drillKey(section, drill), section, drill, index, count: list.length }));
+  return [
+    ...drills('warmup', w.warmup),
+    ...w.exercises.flatMap((ex, i) => ex.sets.map((_, j): WorkoutStep => ({ kind: 'set', key: `set:${i}:${j}`, ex: i, set: j }))),
+    ...drills('finisher', w.finisher),
+    ...drills('cooldown', w.cooldown),
+    { kind: 'finish', key: 'finish' },
+  ];
+}
+
+export function isStepDone(w: ActiveWorkout, step: WorkoutStep): boolean {
+  if (step.kind === 'drill') return w.drillsDone.includes(step.key);
+  if (step.kind === 'set') return w.exercises[step.ex].sets[step.set].done;
+  return false;
+}
+
+/** The step focus mode shows: the one you were last on, or else the first one not done yet. */
+export function focusIndex(w: ActiveWorkout, steps = workoutSteps(w)): number {
+  const saved = steps.findIndex((s) => s.key === w.focusStep);
+  if (saved >= 0) return saved;
+  const open = steps.findIndex((s) => s.kind !== 'finish' && !isStepDone(w, s));
+  return open >= 0 ? open : steps.length - 1;
+}
+
+/** How long to time a drill, from doses like "30 s", "1 min" or "30 s per side". Undefined for reps or mixed doses. */
+export function doseTimer(dose: string): { seconds: number; sides: number } | undefined {
+  const m = /^(\d+)\s*(s|min)\b(.*)$/.exec(dose.trim());
+  if (!m || m[3].includes('+')) return undefined;
+  return { seconds: Number(m[1]) * (m[2] === 'min' ? 60 : 1), sides: /\bper (side|arm|leg)\b/.test(m[3]) ? 2 : 1 };
+}
+
+/** "1:05" */
+export function formatClock(totalSeconds: number): string {
+  const s = Math.max(0, Math.round(totalSeconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+export const FELT: { value: Felt; label: string }[] = [
+  { value: 'easy', label: 'Easy' },
+  { value: 'good', label: 'Good' },
+  { value: 'hard', label: 'Hard' },
+];
 
 export function startWorkout(plan: Plan, now = Date.now()): ActiveWorkout {
   return {

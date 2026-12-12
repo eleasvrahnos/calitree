@@ -71,6 +71,7 @@ describe('buildPlan', () => {
     const tue = plan(TUE, { logs: [log] });
     const easy = tue.items.find((i) => i.light);
     expect(easy?.skillId).toBe('push-up');
+    expect(easy?.reason).toMatch(/^You trained pushing yesterday, so these are easy sets of a skill you’ve mastered/);
     expect(tue.items.filter((i) => !i.light).every((i) => !getSkill(i.skillId).stress.includes('push'))).toBe(true);
   });
 

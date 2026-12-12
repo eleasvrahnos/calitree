@@ -1,7 +1,7 @@
-import { type CSSProperties, useState } from 'react';
-import { WEEKDAYS, WEEKDAYS_SHORT, addDays, dateKey, formatDate, formatLongDay, weekday } from '../lib/dates';
-import { CANT_ESTIMATE, type Estimates, type GoalPace, describePace } from '../lib/pace';
-import { type DayType, type Progress, goalProgress, isWorkout } from '../lib/progress';
+import { type CSSProperties, useMemo, useState } from 'react';
+import { WEEKDAYS, WEEKDAYS_SHORT, addDays, dateKey, daysBetween, formatDate, formatLongDay, formatMonthDay, weekday } from '../lib/dates';
+import { CANT_ESTIMATE, type Estimates, type GoalPace, describePace, planAhead } from '../lib/pace';
+import { type DayType, type Progress, type WorkoutLog, goalProgress, isWorkout, sortLogs } from '../lib/progress';
 import { branchRanks, formatValue, rankValue } from '../lib/ranks';
 import { ADVANCED_MINUTES, type Drill, type Plan, type Week, buildPlan, canGoAdvanced, dayTypeOn, gearOn, noPullOn, pullDaysPerWeek } from '../lib/routine';
 import { type Settings, type UserData, changeDay, changeDayGear, peersFor, updateSettings } from '../lib/storage';
@@ -29,6 +29,21 @@ const DAY_TYPES: { value: DayType; label: string; icon: IconName }[] = [
   { value: 'climb', label: 'Climb', icon: 'mountain' },
   { value: 'rest', label: 'Rest', icon: 'moon' },
 ];
+
+/** How many days ahead you can see plans. */
+const DAYS_AHEAD = 365;
+
+const mondayOf = (date: string) => addDays(date, -((weekday(date) + 6) % 7));
+
+/** "This week", "Next week", or the dates, like "Jan 4 – Jan 10, 2028" in another year. */
+function weekTitle(monday: string, today: string): string {
+  const weeks = daysBetween(mondayOf(today), monday) / 7;
+  if (weeks === 0) return 'This week';
+  if (weeks === 1) return 'Next week';
+  if (weeks === -1) return 'Last week';
+  const sunday = addDays(monday, 6);
+  return `${formatMonthDay(monday)} – ${sunday.slice(0, 4) === today.slice(0, 4) ? formatMonthDay(sunday) : formatDate(sunday)}`;
+}
 
 function DrillDetails(props: { title: string; noun: string; drills: Drill[]; open?: boolean; onOpenDrill: (drill: Drill) => void }) {
   const { title, noun, drills, open, onOpenDrill } = props;
@@ -72,10 +87,61 @@ function PlanList({ plan, onOpenSkill }: { plan: Plan; onOpenSkill: (id: string)
   );
 }
 
-/** "Equipment today: pull-up bar, dip bars." */
-function gearText(gear: Gear[]): string {
+/** "Equipment today: pull-up bar, dip bars.", or "Equipment: …" for another day. */
+function gearText(gear: Gear[], today: boolean): string {
   const names = GEAR.filter((g) => gear.includes(g.id)).map((g) => g.name.toLowerCase());
-  return names.length ? `Equipment today: ${names.join(', ')}.` : 'No equipment today.';
+  const when = today ? ' today' : '';
+  return names.length ? `Equipment${when}: ${names.join(', ')}.` : `No equipment${when}.`;
+}
+
+interface PlanBodyProps {
+  plan: Plan;
+  today: boolean;
+  onOpenSkill: (id: string) => void;
+  onOpenDrill: (drill: Drill) => void;
+}
+
+/** A plan's equipment, warm-up, exercises, shoulder care and cool-down. */
+function PlanBody({ plan, today, onOpenSkill, onOpenDrill }: PlanBodyProps) {
+  return (
+    <>
+      {plan.items.length > 0 && <p className="muted small plan-gear">{gearText(plan.gear, today)}</p>}
+      <DrillDetails title="Warm-up" noun="drills" drills={plan.warmup} onOpenDrill={onOpenDrill} />
+      {plan.items.length ? (
+        <PlanList plan={plan} onOpenSkill={onOpenSkill} />
+      ) : (
+        !plan.cooldown.length && <p className="muted">Nothing planned. Enjoy the day.</p>
+      )}
+      <DrillDetails title="Shoulder care" noun="drills" drills={plan.finisher} onOpenDrill={onOpenDrill} />
+      <DrillDetails title="Cool-down" noun="stretches" drills={plan.cooldown} open={!plan.items.length} onOpenDrill={onOpenDrill} />
+    </>
+  );
+}
+
+/** Every exercise logged in some workouts, with the sets you did. */
+function LoggedList({ logs, onOpenSkill }: { logs: WorkoutLog[]; onOpenSkill: (id: string) => void }) {
+  return (
+    <ul className="log-list">
+      {logs
+        .flatMap((l) => l.exercises)
+        .map((e, i) => {
+          const skill = findSkill(e.skillId);
+          if (!skill) return null;
+          return (
+            <li key={i}>
+              <button className="link-btn" onClick={() => onOpenSkill(skill.id)}>
+                {skill.name}
+              </button>
+              <span className="muted small">
+                {e.values.join(' · ')} {unit(skill)}
+                {skill.perSide ? '/side' : ''}
+                {e.test ? ' · max test' : ''}
+              </span>
+            </li>
+          );
+        })}
+    </ul>
+  );
 }
 
 interface DayEditorProps {
@@ -100,13 +166,7 @@ function DayEditor({ date, today, input, usualType, onDone }: DayEditorProps) {
 
   return (
     <div className="day-change">
-      <p className="small">
-        <strong>
-          {day}
-          {date === today ? ' (today)' : ''}
-        </strong>{' '}
-        · this date only. Usually {usualType}.
-      </p>
+      <p className="small">This date only. Usually {usualType}.</p>
       <div className="segmented" role="group" aria-label={`${day}: day type`}>
         {DAY_TYPES.map((t) => (
           <button key={t.value} className={type === t.value ? 'active' : ''} onClick={() => changeDay(date, t.value, today)}>
@@ -145,9 +205,70 @@ function DayEditor({ date, today, input, usualType, onDone }: DayEditorProps) {
   );
 }
 
+interface DayPanelProps {
+  date: string;
+  today: string;
+  input: Week;
+  usualType: DayType;
+  /** The plan, for days after today. */
+  plan?: Plan;
+  /** Whether the plan counts on workouts before it that aren't saved yet. */
+  assumed: boolean;
+  /** What you logged, for days before today. */
+  logs: WorkoutLog[];
+  onOpenSkill: (id: string) => void;
+  onOpenDrill: (drill: Drill) => void;
+}
+
+/** One day picked in the week: what you logged before today, the full plan after it, and changes to it from today on. */
+function DayPanel({ date, today, input, usualType, plan, assumed, logs, onOpenSkill, onOpenDrill }: DayPanelProps) {
+  const [editing, setEditing] = useState(false);
+  const past = date < today;
+  return (
+    <div className="day-panel">
+      <div className="section-head">
+        <h3>{formatLongDay(date)}</h3>
+        {!past && !editing && (
+          <button className="btn btn-secondary btn-small" onClick={() => setEditing(true)}>
+            Change this day
+          </button>
+        )}
+      </div>
+      {plan && (
+        <p className="muted small day-title">
+          {plan.title}
+          {plan.items.length > 0 && ` · about ${plan.minutes} min`}
+        </p>
+      )}
+      {editing && <DayEditor date={date} today={today} input={input} usualType={usualType} onDone={() => setEditing(false)} />}
+      {past ? (
+        logs.length ? (
+          <LoggedList logs={logs} onOpenSkill={onOpenSkill} />
+        ) : (
+          <p className="muted small">Nothing logged.</p>
+        )
+      ) : date === today ? (
+        <p className="muted small">Today’s workout is at the top of the page.</p>
+      ) : (
+        plan && (
+          <>
+            {plan.notes.map((n) => (
+              <p key={n} className="muted small">
+                {n}
+              </p>
+            ))}
+            <PlanBody plan={plan} today={false} onOpenSkill={onOpenSkill} onOpenDrill={onOpenDrill} />
+            {assumed && <p className="muted small day-assumed">Assumes you do every workout before it as planned, so it can change as you log them.</p>}
+          </>
+        )
+      )}
+    </div>
+  );
+}
+
 export default function Today({ data, progress, settings, estimates, paces, active, onOpenSkill, onOpenDrill, onStart }: TodayProps) {
-  const [editing, setEditing] = useState<string | null>(null);
   const date = dateKey();
+  const [picked, setPicked] = useState(() => addDays(date, 1));
   const input = {
     schedule: settings.schedule,
     dayChanges: settings.dayChanges,
@@ -161,11 +282,17 @@ export default function Today({ data, progress, settings, estimates, paces, acti
     progress,
     logs: data.logs,
   };
-  const goalLevels = Object.fromEntries(Object.entries(paces).map(([g, p]) => [g, p.level]));
+  const goalLevels = useMemo(() => Object.fromEntries(Object.entries(paces).map(([g, p]) => [g, p.level])), [paces]);
   const normal = buildPlan({ ...input, goalLevels, date });
   const advanced = canGoAdvanced(input, date) ? buildPlan({ ...input, goalLevels, date, advanced: true }) : null;
   const plan = advanced && settings.advancedDate === date ? advanced : normal;
-  const tomorrow = buildPlan({ ...input, goalLevels, date: addDays(date, 1) });
+  // Plans for later days are played forward as they're looked at, so they only rerun when something they use changes.
+  const { schedule, dayChanges, gear, gymGear, gearChanges, climbDaySession, barOnClimbDays } = settings;
+  const { goals: goalIds, logs } = data;
+  const planOn = useMemo(
+    () => planAhead({ date, schedule, dayChanges, gear, gymGear, gearChanges, climbDaySession, barOnClimbDays, goals: goalIds, progress, logs }, goalLevels),
+    [date, schedule, dayChanges, gear, gymGear, gearChanges, climbDaySession, barOnClimbDays, goalIds, progress, logs, goalLevels],
+  );
 
   // A max test logged on its own doesn't count as the day's workout.
   const workouts = data.logs.filter(isWorkout);
@@ -173,8 +300,16 @@ export default function Today({ data, progress, settings, estimates, paces, acti
   // Once today's workout is saved, show what you did instead of planning another session.
   const done = doneToday.length > 0 && !active;
   const logged = new Set(workouts.map((l) => l.date));
-  const monday = addDays(date, -((weekday(date) + 6) % 7));
+  // Any day from the week of your first workout to a year ahead.
+  const firstDay = mondayOf(data.logs.reduce((first, l) => (l.date < first ? l.date : first), date));
+  const lastDay = addDays(date, DAYS_AHEAD);
+  const clamp = (d: string) => (d < firstDay ? firstDay : d > lastDay ? lastDay : d);
+  const selected = clamp(picked);
+  const monday = mondayOf(selected);
+  const thisMonday = mondayOf(date);
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  // Plans before this day count only on workouts you've saved.
+  const firstPlanned = doneToday.length ? addDays(date, 1) : date;
   const pullDays = pullDaysPerWeek(settings.schedule);
   const goals = data.goals.filter((g) => progress.status[g] !== undefined);
   const ranks = branchRanks(progress, input.peers);
@@ -214,25 +349,7 @@ export default function Today({ data, progress, settings, estimates, paces, acti
               <Icon name="check" size={14} /> Done
             </span>
           </div>
-          <ul className="log-list">
-            {doneToday
-              .flatMap((l) => l.exercises)
-              .map((e, i) => {
-                const skill = findSkill(e.skillId);
-                if (!skill) return null;
-                return (
-                  <li key={i}>
-                    <button className="link-btn" onClick={() => onOpenSkill(skill.id)}>
-                      {skill.name}
-                    </button>
-                    <span className="muted small">
-                      {e.values.join(' · ')} {unit(skill)}
-                      {skill.perSide ? '/side' : ''}
-                    </span>
-                  </li>
-                );
-              })}
-          </ul>
+          <LoggedList logs={doneToday} onOpenSkill={onOpenSkill} />
           <p className="muted small done-note">
             Nice work. Rest up; tomorrow’s plan is below. <a href="#/history">See history</a>
           </p>
@@ -258,15 +375,7 @@ export default function Today({ data, progress, settings, estimates, paces, acti
               )}
             </div>
           )}
-          {plan.items.length > 0 && <p className="muted small plan-gear">{gearText(plan.gear)}</p>}
-          <DrillDetails title="Warm-up" noun="drills" drills={plan.warmup} onOpenDrill={onOpenDrill} />
-          {plan.items.length ? (
-            <PlanList plan={plan} onOpenSkill={onOpenSkill} />
-          ) : (
-            !plan.cooldown.length && <p className="muted">Nothing planned. Enjoy the day.</p>
-          )}
-          <DrillDetails title="Shoulder care" noun="drills" drills={plan.finisher} onOpenDrill={onOpenDrill} />
-          <DrillDetails title="Cool-down" noun="stretches" drills={plan.cooldown} open={!plan.items.length} onOpenDrill={onOpenDrill} />
+          <PlanBody plan={plan} today onOpenSkill={onOpenSkill} onOpenDrill={onOpenDrill} />
           {(plan.items.length > 0 || active) && (
             <div className="card-actions">
               <button className="btn btn-primary btn-large" onClick={() => onStart(plan)}>
@@ -278,9 +387,22 @@ export default function Today({ data, progress, settings, estimates, paces, acti
       )}
 
       <section className="card">
-        <div className="section-head">
-          <h2>This week</h2>
-          <span className="muted small">Tap a day to change it</span>
+        <div className="section-head week-head">
+          <h2>{weekTitle(monday, date)}</h2>
+          <div className="week-nav">
+            {monday !== thisMonday && (
+              // Tomorrow, unless that's next week.
+              <button className="link-btn small" onClick={() => setPicked(weekday(date) === 0 ? date : addDays(date, 1))}>
+                This week
+              </button>
+            )}
+            <button className="icon-btn" aria-label="Previous week" title="Previous week" disabled={monday <= firstDay} onClick={() => setPicked(clamp(addDays(selected, -7)))}>
+              <Icon name="prev" size={18} />
+            </button>
+            <button className="icon-btn" aria-label="Next week" title="Next week" disabled={addDays(monday, 7) > lastDay} onClick={() => setPicked(clamp(addDays(selected, 7)))}>
+              <Icon name="next" size={18} />
+            </button>
+          </div>
         </div>
         <div className="week-strip">
           {week.map((d) => {
@@ -288,7 +410,7 @@ export default function Today({ data, progress, settings, estimates, paces, acti
             const icon = DAY_TYPES.find((t) => t.value === type)!.icon;
             const past = d < date;
             const changed = settings.dayChanges[d] !== undefined || settings.gearChanges[d] !== undefined;
-            const className = `week-day${d === date ? ' today' : ''}${past ? ' past' : ''}${changed ? ' changed' : ''}${editing === d ? ' editing' : ''}`;
+            const className = `week-day${d === date ? ' today' : ''}${past ? ' past' : ''}${changed ? ' changed' : ''}${d === selected ? ' selected' : ''}`;
             const title = `${WEEKDAYS[weekday(d)]}: ${type}${settings.dayChanges[d] ? ` (usually ${settings.schedule[weekday(d)]})` : ''}${settings.gearChanges[d] ? ', equipment changed' : ''}`;
             const content = (
               <>
@@ -299,26 +421,29 @@ export default function Today({ data, progress, settings, estimates, paces, acti
                 <span className="tiny muted">{type === 'train' && noPullOn(input, d, type) ? 'no bar' : type}</span>
               </>
             );
-            return past ? (
-              <div key={d} className={className} title={title}>
+            return d > lastDay ? (
+              <div key={d} className={`${className} out`} title={title}>
                 {content}
               </div>
             ) : (
-              <button key={d} className={className} title={title} aria-expanded={editing === d} onClick={() => setEditing(editing === d ? null : d)}>
+              <button key={d} className={className} title={title} aria-pressed={d === selected} onClick={() => setPicked(d)}>
                 {content}
               </button>
             );
           })}
         </div>
-        {editing && editing >= date && (
-          <DayEditor
-            date={editing}
-            today={date}
-            input={input}
-            usualType={settings.schedule[weekday(editing)]}
-            onDone={() => setEditing(null)}
-          />
-        )}
+        <DayPanel
+          key={selected}
+          date={selected}
+          today={date}
+          input={input}
+          usualType={settings.schedule[weekday(selected)]}
+          plan={selected > date ? planOn(selected) : undefined}
+          assumed={selected > firstPlanned}
+          logs={selected < date ? sortLogs(data.logs.filter((l) => l.date === selected)) : []}
+          onOpenSkill={onOpenSkill}
+          onOpenDrill={onOpenDrill}
+        />
         {pullDays === 0 && settings.schedule.includes('climb') && !settings.barOnClimbDays && (
           <p className="muted small">
             Every training day is the day before a climbing day, so bar skills never come up. Climbing covers your pulling, or turn on
@@ -326,18 +451,6 @@ export default function Today({ data, progress, settings, estimates, paces, acti
           </p>
         )}
       </section>
-
-      {tomorrow.items.length > 0 && (
-        <section className="card">
-          <div className="section-head">
-            <h2>Tomorrow</h2>
-            <span className="muted small">{tomorrow.title}</span>
-          </div>
-          <p className="muted small">
-            {tomorrow.items.map((i) => getSkill(i.skillId).name).join(' · ')}
-          </p>
-        </section>
-      )}
 
       <section className="card">
         <div className="section-head">

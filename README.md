@@ -38,6 +38,10 @@ human flag), plus household things like a chair, a wall or a towel. Some need di
   this**.
 - **A workout every day** that adapts to your progress, your week and yesterday's training. See below. Once you've saved
   today's workout, the home screen shows what you did instead of planning another session.
+- **Any day's plan:** tap a day under **This week** on the home screen to see its full plan (warm-up, exercises with
+  sets and targets, shoulder care and cool-down), and page with the arrows up to a year ahead. Later days assume you do
+  every workout before them as planned, so rest days and which skills come up line up, and they update as you log. Tap
+  a past day to see what you logged.
 - **Goals:** pick skills to work toward, including the splits. Every step on the way to them gets priority (in the
   session and in the cool-down), and the home screen shows how far along each path you are. Give a goal a **date** and
   workouts get harder on its steps when you fall behind. See **Goal dates** below.
@@ -60,10 +64,19 @@ human flag), plus household things like a chair, a wall or a towel. Some need di
   skill gives, the card glows and gets a crown and a **Max** tab), its rank and whether it's mastered, unlocked or locked. Search by name ("pullup",
   "pull up" and "hspu" all work), filter by status and branch, and sort by tree order, highest rank or name. The top
   shows how many skills you've ranked and how they spread across the ranks.
-- **Workout screen:** steppers pre-filled with your targets, a tick per set that starts the **rest timer**, a
-  full-screen **hold timer** for static skills (3-second lead-in, beeps at your target), Easy/Good/Hard per exercise,
-  and warm-up, shoulder-care and cool-down checklists. You do the exercises and sets you're given; if you go past the
-  target, raise the number on that set. A workout in progress survives closing the app.
+- **Workout screen:** each set shows its target; tick it to log what you actually did (it starts at the target, so you
+  only change it if you missed or went past it), which starts the **rest timer**. Tap a logged set to fix it. Static
+  skills get a full-screen **hold timer** (3-second lead-in, beeps at your target) that asks the same when you stop it;
+  per-side holds and stretches time each side in turn, with a 5-second switch between them.
+  Easy/Good/Hard per exercise, and warm-up, shoulder-care and cool-down checklists. You do the exercises and sets
+  you're given. A workout in progress survives closing the app.
+- **Focus mode:** switch the workout screen from **List** to **Focus** to see one step at a time: each warm-up drill,
+  each set, then shoulder care and each cool-down stretch. **Done** logs the set (the same prompt as the list) or ticks
+  the drill; after a set, the rest timer counts down on screen and nothing moves on until you tap **Next**. **Back** and
+  **Skip** move between steps, and **All steps** jumps anywhere. After an exercise's last set it asks Easy/Good/Hard
+  (and Reached the position). Timed drills and stretches like "30 s per side" get a countdown, and the screen stays on
+  where the browser allows it. The last step shows anything not done yet, then **Finish**. The app remembers which
+  view you used and the step you're on.
 - **Results** after each workout: next targets, skills that met the standard, anything newly mastered or unlocked, and
   new ranks.
 - **History:** every workout and max test, with delete. Targets and mastery are recalculated from your history, so deleting a
@@ -84,8 +97,8 @@ rank ladder, leaning toward easier skills, skips skills tested in the last 3 wee
 while you're fresh. With catching up on a goal date as well, sessions stop at an hour. Goal-date estimates assume Normal
 sessions, so Advanced ones put you ahead.
 
-Climbing on a different day just once? Tap today or a day later this week under **This week** on the home screen and
-pick Train, Climb or Rest. It changes only that date (shown with a dashed ring), and the plans around it follow: the
+Climbing on a different day just once? Tap today or a later day under **This week** on the home screen, tap **Change
+this day** and pick Train, Climb or Rest. It changes only that date (shown with a dashed ring), and the plans around it follow: the
 day before it skips pulling and grip. If you're skipping your usual climbing day, tap that one too and make it Train or
 Rest. Pick the usual type again to undo a change.
 
@@ -93,8 +106,8 @@ Rest. Pick the usual type again to undo a change.
 bars and rings by default). Climbing days use both, so dips and rings work can come up in the session after you climb.
 Each workout only plans skills you have the equipment for that day, and the home screen lists it ("Equipment today:
 …"). The tree still shows everything: skills you'd only have the gear for at the gym say **Climbing days**, and ones
-you never have the gear for are dimmed. For one day with different equipment, tap that day under **This week** and
-tick what you have; **Use the usual** undoes it.
+you never have the gear for are dimmed. For one day with different equipment, tap that day under **This week**, tap
+**Change this day** and tick what you have; **Use the usual** undoes it.
 
 - **Training days:** a warm-up matched to what's coming, one exercise from each branch that's allowed today, at least one
   stretch from the tree, shoulder care, then a cool-down. Exercises are ordered so skill work and hard holds come first,
@@ -175,7 +188,7 @@ holds, L-sits), tendon-heavy work (negatives, one-arm work, nordic curls, dragon
 climbing days.
 
 **Rest** is set per exercise and shown on each exercise card: 90 s for most strength work, 2–3 minutes for the hardest
-skills (planche, levers, one-arm work, muscle-ups), and 30 s for stretches. The rest timer starts when you tick a set.
+skills (planche, levers, one-arm work, muscle-ups), and 30 s for stretches. The rest timer starts when you log a set.
 
 ## Your data
 
@@ -232,9 +245,9 @@ It then opens full-screen like a native app and works offline.
 | `src/lib/profile.ts` | About you (sex, birth year, height, weight), age groups, and the norms that scale basic skills' ranks for your group |
 | `src/lib/routine.ts` | Building a day's plan from your week, recovery, goals and session length |
 | `src/lib/pace.ts` | Goal dates: when you'd reach a goal at your pace, and how much harder its steps get when you're behind |
-| `src/lib/workout.ts` | A workout in progress and turning it into a history entry |
+| `src/lib/workout.ts` | A workout in progress, its steps for focus mode, and turning it into a history entry |
 | `src/lib/storage.ts` | Settings, today's choices, the workout in progress, IndexedDB data, backups |
-| `src/components/` | UI (Today, TreeView, SkillList, SkillDialog, DrillDialog, Figure, RankBadge, RankEmblem, Workout, ResultsDialog, History, Setup, Placement, Settings) |
+| `src/components/` | UI (Today, TreeView, SkillList, SkillDialog, DrillDialog, Figure, RankBadge, RankEmblem, Workout, WorkoutFocus, ResultsDialog, History, Setup, Placement, Settings) |
 
 Training content is general guidance, not medical advice. Stop if something hurts, and build up wrist and finger
 loading gradually.

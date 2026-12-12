@@ -1,15 +1,17 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
-import { type Felt, type WorkoutLog, feltHint } from '../lib/progress';
+import { type WorkoutLog, feltHint } from '../lib/progress';
 import { beep, unlockAudio } from '../lib/sound';
-import { type Settings, setActiveWorkout } from '../lib/storage';
+import { type Settings, setActiveWorkout, updateSettings } from '../lib/storage';
 import { type Skill, demoQuery, formatRest, formatSets, getBranch, getSkill, unit } from '../lib/skills';
 import { formatValue, maxTestHint } from '../lib/ranks';
-import { type ActiveExercise, type ActiveWorkout, setsDone, toLog, totalSets } from '../lib/workout';
+import { type ActiveExercise, type ActiveWorkout, DRILL_SECTIONS, FELT, formatClock, setsDone, toLog, totalSets } from '../lib/workout';
 import { figureFor } from '../lib/figures';
 import type { Drill } from '../lib/routine';
 import DemoLink from './DemoLink';
+import Dialog from './Dialog';
 import Figure from './Figure';
 import Icon from './Icon';
+import WorkoutFocus from './WorkoutFocus';
 
 interface WorkoutProps {
   workout: ActiveWorkout;
@@ -28,17 +30,6 @@ function useNow(intervalMs: number): number {
   }, [intervalMs]);
   return now;
 }
-
-function clock(totalSeconds: number): string {
-  const s = Math.max(0, Math.round(totalSeconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
-const FELT: { value: Felt; label: string }[] = [
-  { value: 'easy', label: 'Easy' },
-  { value: 'good', label: 'Good' },
-  { value: 'hard', label: 'Hard' },
-];
 
 interface DrillListProps {
   title: string;
@@ -76,30 +67,75 @@ function DrillList({ title, section, drills, done, onToggle, onOpenDrill, note }
   );
 }
 
-/** Full-screen stopwatch for holds: 3-second lead-in, then counts up and beeps at the target. */
-export function HoldTimer(props: { skill: Skill; target: number; label?: string; sound: boolean; onStop: (s: number) => void; onCancel: () => void }) {
-  const { skill, target, label, sound, onStop, onCancel } = props;
-  const [startAt] = useState(() => Date.now() + 3000);
+const LEAD_IN_MS = 3000;
+const SWITCH_SIDES_MS = 5000;
+
+interface HoldTimerProps {
+  skill: Skill;
+  target: number;
+  label?: string;
+  sound: boolean;
+  /** `seconds` is the weaker side for per-side holds; `sides` has each side's time, leaving out sides you skipped. */
+  onStop: (seconds: number, sides: number[]) => void;
+  onCancel: () => void;
+}
+
+/** Full-screen stopwatch for holds: 3-second lead-in, then counts up and beeps at the target. Per-side holds time each side in turn. */
+export function HoldTimer({ skill, target, label, sound, onStop, onCancel }: HoldTimerProps) {
+  const sideCount = skill.perSide ? 2 : 1;
+  const [startAt, setStartAt] = useState(() => Date.now() + LEAD_IN_MS);
+  // Seconds held on each finished side; null when you moved on during the lead-in.
+  const [held, setHeld] = useState<(number | null)[]>([]);
   const now = useNow(100);
   const beeped = useRef(false);
   const elapsed = (now - startAt) / 1000;
   const counting = elapsed >= 0;
+  const side = held.length;
+  const last = side === sideCount - 1;
   useEffect(() => {
     if (elapsed >= target && !beeped.current) {
       beeped.current = true;
       beep(sound, 2);
     }
   }, [elapsed, target, sound]);
+
+  const stop = () => {
+    const all = [...held, counting ? Math.floor(elapsed) : null];
+    if (!last) {
+      beeped.current = false;
+      setHeld(all);
+      setStartAt(Date.now() + SWITCH_SIDES_MS);
+      return;
+    }
+    const sides = all.filter((s): s is number => s !== null);
+    onStop(sides.length ? Math.min(...sides) : 0, sides);
+  };
+
   const pct = counting ? Math.min(1, elapsed / target) : 0;
   return (
     <div className="hold-overlay" role="dialog" aria-label={`${skill.name} timer`}>
       <p className="muted">{skill.name}</p>
+      {sideCount > 1 && (
+        <ol className="hold-sides">
+          {Array.from({ length: sideCount }, (_, k) => {
+            const time = k < side ? held[k] : k === side && counting ? Math.floor(elapsed) : null;
+            return (
+              <li key={k} className={k < side ? 'done' : k === side ? 'current' : ''} aria-current={k === side ? 'step' : undefined}>
+                <span>Side {k + 1}</span>
+                <strong>{time === null ? '–' : `${time} s`}</strong>
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <div className={`hold-ring${pct >= 1 ? ' reached' : ''}`} style={{ '--pct': pct * 100 } as CSSProperties}>
         <span>{counting ? Math.floor(elapsed) : Math.ceil(-elapsed)}</span>
       </div>
-      <p className="muted">{counting ? `${label ?? 'Target'} ${target} s${skill.perSide ? ' per side' : ''}` : 'Get in position'}</p>
-      <button className="btn btn-primary btn-large hold-stop" onClick={() => onStop(counting ? Math.floor(elapsed) : 0)}>
-        Stop
+      <p className="muted">
+        {counting ? `${label ?? 'Target'} ${target} s${skill.perSide ? ' per side' : ''}` : side ? 'Switch sides' : 'Get in position'}
+      </p>
+      <button className="btn btn-primary btn-large hold-stop" onClick={stop}>
+        {last ? 'Stop' : 'Next side'}
       </button>
       <button className="btn btn-ghost" onClick={onCancel}>
         Cancel
@@ -108,22 +144,104 @@ export function HoldTimer(props: { skill: Skill; target: number; label?: string;
   );
 }
 
+interface LogSetProps {
+  ex: ActiveExercise | null;
+  setIndex: number;
+  value: number;
+  /** Seconds on the hold timer when you stopped it, one per side timed, shown for reference. */
+  timed?: number[];
+  onValue: (value: number) => void;
+  onSave: () => void;
+  onUndo: () => void;
+  onClose: () => void;
+}
+
+/** Asks what you actually did in a set, starting at the target. */
+function LogSetDialog({ ex, setIndex, value, timed, onValue, onSave, onUndo, onClose }: LogSetProps) {
+  if (!ex) return <Dialog open={false} title="" onClose={onClose}>{null}</Dialog>;
+  const skill = getSkill(ex.skillId);
+  const step = skill.measure === 'hold' && skill.step >= 5 ? 5 : 1;
+  const set = (v: number) => onValue(Math.max(0, Math.min(999, v)));
+  const done = ex.sets[setIndex].done;
+  const ask = skill.measure === 'hold' ? 'How long did you hold it' : 'How many reps did you do';
+  return (
+    <Dialog
+      open
+      title={skill.name}
+      onClose={onClose}
+      footer={
+        <>
+          {done && (
+            <button className="btn btn-ghost log-set-undo" onClick={onUndo}>
+              Not done
+            </button>
+          )}
+          <button className="btn btn-ghost" onClick={onClose}>
+            Cancel
+          </button>
+          <button className="btn btn-primary" onClick={onSave}>
+            <Icon name="check" size={18} /> Save
+          </button>
+        </>
+      }
+    >
+      <div className="log-set">
+        <span className="muted small">{ex.test ? 'Max set' : `Set ${setIndex + 1} of ${ex.sets.length}`}</span>
+        <span className="log-set-target">
+          {ex.test ? 'Best so far' : 'Target'} <strong>{formatValue(skill, ex.target)}</strong>
+        </span>
+        {ex.rankUpAt !== undefined && <span className="muted small">Next rank at {formatValue(skill, ex.rankUpAt)}</span>}
+        {timed?.length === 1 && <span className="muted small">Timer stopped at {formatRest(timed[0])}</span>}
+        {timed && timed.length > 1 && (
+          <span className="muted small">Timer stopped at {timed.map(formatRest).join(' and ')}; log your weaker side</span>
+        )}
+        <p className="log-set-ask">
+          {ask}
+          {skill.perSide ? ' per side' : ''}?
+        </p>
+        <div className="log-set-entry">
+          <div className="stepper">
+            <button aria-label="Less" onClick={() => set(value - step)}>
+              <Icon name="minus" size={18} />
+            </button>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              value={value}
+              aria-label={`${ex.test ? 'Max set' : `Set ${setIndex + 1}`}, ${unit(skill)}`}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => set(Number(e.target.value) || 0)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') onSave();
+              }}
+            />
+            <button aria-label="More" onClick={() => set(value + step)}>
+              <Icon name="plus" size={18} />
+            </button>
+          </div>
+          <span className="muted">
+            {unit(skill, value)}
+            {skill.perSide ? '/side' : ''}
+          </span>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
 interface CardProps {
   ex: ActiveExercise;
-  index: number;
   onChange: (ex: ActiveExercise) => void;
-  onSetDone: (index: number, setIndex: number) => void;
+  onLog: (setIndex: number) => void;
   onTime: (setIndex: number) => void;
   onOpenSkill: (id: string) => void;
 }
 
-function ExerciseCard({ ex, index, onChange, onSetDone, onTime, onOpenSkill }: CardProps) {
+function ExerciseCard({ ex, onChange, onLog, onTime, onOpenSkill }: CardProps) {
   const skill = getSkill(ex.skillId);
   const figure = figureFor(skill.id);
-  const u = unit(skill);
-  const step = skill.measure === 'hold' && skill.step >= 5 ? 5 : 1;
-  const setValue = (j: number, value: number) =>
-    onChange({ ...ex, sets: ex.sets.map((s, k) => (k === j ? { ...s, value: Math.max(0, Math.min(999, value)) } : s)) });
+  const side = skill.perSide ? '/side' : '';
   const allDone = ex.sets.every((s) => s.done);
 
   return (
@@ -158,32 +276,26 @@ function ExerciseCard({ ex, index, onChange, onSetDone, onTime, onOpenSkill }: C
         {ex.sets.map((s, j) => (
           <li key={j} className={s.done ? 'done' : ''}>
             <span className="set-label">{ex.test ? 'Max' : `Set ${j + 1}`}</span>
-            <div className="stepper">
-              <button aria-label="Less" onClick={() => setValue(j, s.value - step)}>
-                <Icon name="minus" size={16} />
-              </button>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                value={s.value}
-                aria-label={`Set ${j + 1} ${u}`}
-                onChange={(e) => setValue(j, Number(e.target.value) || 0)}
-              />
-              <button aria-label="More" onClick={() => setValue(j, s.value + step)}>
-                <Icon name="plus" size={16} />
-              </button>
-            </div>
-            <span className="muted small set-unit">
-              {u}
-              {skill.perSide ? '/side' : ''}
+            <span className="set-value">
+              {s.done ? (
+                <>
+                  <strong>{s.value}</strong>
+                  {!ex.test && s.value !== ex.target && <span className="muted"> / {ex.target}</span>} {unit(skill, s.value)}
+                  {side}
+                </>
+              ) : (
+                <>
+                  <span className="muted small">{ex.test ? 'Best' : 'Target'}</span> <strong>{ex.target}</strong> {unit(skill, ex.target)}
+                  {side}
+                </>
+              )}
             </span>
             {skill.measure === 'hold' && (
               <button className="icon-btn timer-btn" aria-label="Time this set" onClick={() => onTime(j)}>
                 <Icon name="timer" />
               </button>
             )}
-            <button className={`check-btn${s.done ? ' on' : ''}`} aria-label={s.done ? 'Mark not done' : 'Mark done'} aria-pressed={s.done} onClick={() => onSetDone(index, j)}>
+            <button className={`check-btn${s.done ? ' on' : ''}`} aria-label={s.done ? 'Edit this set' : 'Log this set'} aria-pressed={s.done} onClick={() => onLog(j)}>
               <Icon name="check" />
             </button>
           </li>
@@ -232,6 +344,7 @@ function ExerciseCard({ ex, index, onChange, onSetDone, onTime, onOpenSkill }: C
 export default function Workout({ workout, settings, onOpenSkill, onOpenDrill, onFinish, onDiscard }: WorkoutProps) {
   const [rest, setRest] = useState<{ endsAt: number; total: number } | null>(null);
   const [timing, setTiming] = useState<{ ex: number; set: number } | null>(null);
+  const [logging, setLogging] = useState<{ ex: number; set: number; value: number; timed?: number[] } | null>(null);
   const now = useNow(rest ? 250 : 1000);
 
   const save = (w: ActiveWorkout) => setActiveWorkout(w);
@@ -246,20 +359,51 @@ export default function Workout({ workout, settings, onOpenSkill, onOpenDrill, o
     return () => clearTimeout(id);
   }, [rest, settings.sound]);
 
-  const markDone = (i: number, j: number, value?: number) => {
+  /** Asks what you did in a set: a new set starts at the target, a logged one at what you logged. */
+  const openLog = (i: number, j: number, timed?: number[]) => {
     unlockAudio();
     const ex = workout.exercises[i];
-    const done = value !== undefined ? true : !ex.sets[j].done;
-    updateExercise(i, { ...ex, sets: ex.sets.map((s, k) => (k === j ? { value: value ?? s.value, done } : s)) });
-    const setsLeft = totalSets(workout) - setsDone(workout) - (ex.sets[j].done ? 0 : 1);
-    if (done && settings.autoRest && setsLeft > 0) {
+    const s = ex.sets[j];
+    setLogging({ ex: i, set: j, value: s.done ? s.value : ex.target, timed });
+  };
+
+  const saveLog = () => {
+    if (!logging) return;
+    const { ex: i, set: j, value } = logging;
+    const ex = workout.exercises[i];
+    const wasDone = ex.sets[j].done;
+    setLogging(null);
+    updateExercise(i, { ...ex, sets: ex.sets.map((s, k) => (k === j ? { value, done: true } : s)) });
+    const setsLeft = totalSets(workout) - setsDone(workout) - (wasDone ? 0 : 1);
+    if (!wasDone && settings.autoRest && setsLeft > 0) {
       const restSec = getSkill(ex.skillId).restSec;
       setRest({ endsAt: Date.now() + restSec * 1000, total: restSec });
     }
   };
 
+  const undoLog = () => {
+    if (!logging) return;
+    const ex = workout.exercises[logging.ex];
+    setLogging(null);
+    updateExercise(logging.ex, { ...ex, sets: ex.sets.map((s, k) => (k === logging.set ? { ...s, done: false } : s)) });
+  };
+
   const toggleDrill = (key: string) =>
     save({ ...workout, drillsDone: workout.drillsDone.includes(key) ? workout.drillsDone.filter((d) => d !== key) : [...workout.drillsDone, key] });
+
+  const startTimer = (i: number, j: number) => {
+    unlockAudio();
+    setRest(null);
+    setTiming({ ex: i, set: j });
+  };
+
+  const focus = settings.workoutView === 'focus';
+  const setView = (view: Settings['workoutView']) => {
+    if (view === settings.workoutView) return;
+    // Focus mode picks up at the first step not done yet, after anything you ticked in the list.
+    if (view === 'focus' && workout.focusStep) save({ ...workout, focusStep: undefined });
+    updateSettings({ workoutView: view });
+  };
 
   const done = setsDone(workout);
   const total = totalSets(workout);
@@ -279,8 +423,16 @@ export default function Workout({ workout, settings, onOpenSkill, onOpenDrill, o
     <div className="page workout">
       <div className="workout-head">
         <span className="muted small">
-          <Icon name="history" size={14} /> {clock((now - workout.startedAt) / 1000)}
+          <Icon name="history" size={14} /> {formatClock((now - workout.startedAt) / 1000)}
         </span>
+        <div className="segmented small-seg" role="group" aria-label="Show the workout">
+          <button className={focus ? '' : 'active'} aria-pressed={!focus} onClick={() => setView('list')}>
+            List
+          </button>
+          <button className={focus ? 'active' : ''} aria-pressed={focus} onClick={() => setView('focus')}>
+            Focus
+          </button>
+        </div>
         <span className="muted small">
           {done}/{total} sets
         </span>
@@ -289,65 +441,86 @@ export default function Workout({ workout, settings, onOpenSkill, onOpenDrill, o
         <div className="bar-fill" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
       </div>
 
-      <DrillList title="Warm-up" section="warmup" drills={workout.warmup} done={workout.drillsDone} onToggle={toggleDrill} onOpenDrill={onOpenDrill} />
-      {workout.exercises.map((ex, i) => (
-        <ExerciseCard
-          key={`${i}-${ex.skillId}`}
-          ex={ex}
-          index={i}
-          onChange={(next) => updateExercise(i, next)}
-          onSetDone={(ei, j) => markDone(ei, j)}
-          onTime={(j) => {
-            unlockAudio();
-            setRest(null);
-            setTiming({ ex: i, set: j });
-          }}
+      {focus ? (
+        <WorkoutFocus
+          workout={workout}
+          sound={settings.sound}
+          now={now}
+          rest={rest}
+          onRest={setRest}
+          onSave={save}
+          onLog={(i, j) => openLog(i, j)}
+          onTime={startTimer}
           onOpenSkill={onOpenSkill}
+          onOpenDrill={onOpenDrill}
+          onFinish={finish}
+          onDiscard={onDiscard}
         />
-      ))}
-      <DrillList
-        title="Shoulder care"
-        section="finisher"
-        drills={workout.finisher}
-        done={workout.drillsDone}
-        onToggle={toggleDrill}
-        onOpenDrill={onOpenDrill}
-      />
-      <DrillList
-        title="Cool-down"
-        section="cooldown"
-        note="Relaxed stretches. Breathe slowly and sink a little deeper each breath out; never bounce or force it."
-        drills={workout.cooldown ?? []}
-        done={workout.drillsDone}
-        onToggle={toggleDrill}
-        onOpenDrill={onOpenDrill}
-      />
+      ) : (
+        <>
+          <DrillList
+            title={DRILL_SECTIONS.warmup.title}
+            section="warmup"
+            drills={workout.warmup}
+            done={workout.drillsDone}
+            onToggle={toggleDrill}
+            onOpenDrill={onOpenDrill}
+          />
+          {workout.exercises.map((ex, i) => (
+            <ExerciseCard
+              key={`${i}-${ex.skillId}`}
+              ex={ex}
+              onChange={(next) => updateExercise(i, next)}
+              onLog={(j) => openLog(i, j)}
+              onTime={(j) => startTimer(i, j)}
+              onOpenSkill={onOpenSkill}
+            />
+          ))}
+          <DrillList
+            title={DRILL_SECTIONS.finisher.title}
+            section="finisher"
+            drills={workout.finisher}
+            done={workout.drillsDone}
+            onToggle={toggleDrill}
+            onOpenDrill={onOpenDrill}
+          />
+          <DrillList
+            title={DRILL_SECTIONS.cooldown.title}
+            section="cooldown"
+            note={DRILL_SECTIONS.cooldown.note}
+            drills={workout.cooldown ?? []}
+            done={workout.drillsDone}
+            onToggle={toggleDrill}
+            onOpenDrill={onOpenDrill}
+          />
 
-      <div className="start-bar workout-bar">
-        {rest && (
-          <div className="rest-timer" role="timer">
-            <span className="rest-label">Rest</span>
-            <strong>{clock(Math.min(rest.total, Math.ceil((rest.endsAt - now) / 1000)))}</strong>
-            <div className="rest-track" aria-hidden="true">
-              <div style={{ width: `${Math.max(0, Math.min(1, (rest.endsAt - now) / (rest.total * 1000))) * 100}%` }} />
+          <div className="start-bar workout-bar">
+            {rest && (
+              <div className="rest-timer" role="timer">
+                <span className="rest-label">Rest</span>
+                <strong>{formatClock(Math.min(rest.total, Math.ceil((rest.endsAt - now) / 1000)))}</strong>
+                <div className="rest-track" aria-hidden="true">
+                  <div style={{ width: `${Math.max(0, Math.min(1, (rest.endsAt - now) / (rest.total * 1000))) * 100}%` }} />
+                </div>
+                <button className="btn btn-secondary btn-small" onClick={() => setRest({ endsAt: rest.endsAt + 15000, total: rest.total + 15 })}>
+                  +15 s
+                </button>
+                <button className="btn btn-ghost btn-small" onClick={() => setRest(null)}>
+                  Skip
+                </button>
+              </div>
+            )}
+            <div className="workout-actions">
+              <button className="btn btn-ghost" onClick={() => confirm('Discard this workout? Nothing will be saved.') && onDiscard()}>
+                Discard
+              </button>
+              <button className="btn btn-primary" onClick={finish}>
+                <Icon name="check" size={18} /> Finish
+              </button>
             </div>
-            <button className="btn btn-secondary btn-small" onClick={() => setRest({ endsAt: rest.endsAt + 15000, total: rest.total + 15 })}>
-              +15 s
-            </button>
-            <button className="btn btn-ghost btn-small" onClick={() => setRest(null)}>
-              Skip
-            </button>
           </div>
-        )}
-        <div className="workout-actions">
-          <button className="btn btn-ghost" onClick={() => confirm('Discard this workout? Nothing will be saved.') && onDiscard()}>
-            Discard
-          </button>
-          <button className="btn btn-primary" onClick={finish}>
-            <Icon name="check" size={18} /> Finish
-          </button>
-        </div>
-      </div>
+        </>
+      )}
 
       {timing && timingEx && (
         <HoldTimer
@@ -356,13 +529,24 @@ export default function Workout({ workout, settings, onOpenSkill, onOpenDrill, o
           label={timingEx.rankUpAt ? 'Next rank at' : undefined}
           sound={settings.sound}
           onCancel={() => setTiming(null)}
-          onStop={(seconds) => {
+          onStop={(seconds, sides) => {
             const t = timing;
             setTiming(null);
-            if (seconds > 0) markDone(t.ex, t.set, seconds);
+            if (seconds > 0) openLog(t.ex, t.set, sides);
           }}
         />
       )}
+
+      <LogSetDialog
+        ex={logging ? workout.exercises[logging.ex] : null}
+        setIndex={logging?.set ?? 0}
+        value={logging?.value ?? 0}
+        timed={logging?.timed}
+        onValue={(value) => setLogging((l) => l && { ...l, value })}
+        onSave={saveLog}
+        onUndo={undoLog}
+        onClose={() => setLogging(null)}
+      />
     </div>
   );
 }

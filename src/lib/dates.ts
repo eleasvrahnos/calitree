@@ -55,6 +55,11 @@ export function formatDate(key: string): string {
   return parseKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+/** "Dec 31" */
+export function formatMonthDay(key: string): string {
+  return parseKey(key).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
 /** "Mar 2028" */
 export function formatMonth(key: string): string {
   return parseKey(key).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });

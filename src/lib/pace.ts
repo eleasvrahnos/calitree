@@ -1,11 +1,11 @@
 import { addDays, daysBetween, formatDate } from './dates';
 import { MASTERY_SESSIONS, type Progress, type WorkoutLog, isWorkout } from './progress';
-import { type PushLevel, type RoutineInput, buildPlan } from './routine';
+import { type Plan, type PushLevel, type RoutineInput, buildPlan } from './routine';
 import { SKILLS, type Skill, ancestorsOf, childrenOf, findSkill, getSkill } from './skills';
 
 /**
  * Everything the daily plans use: your week, equipment, session options, goals, progress and workouts. `date` is today.
- * Estimates assume Normal sessions, so Advanced ones put you ahead of them.
+ * Estimates and plans ahead assume Normal sessions, so Advanced ones put you ahead of them.
  */
 export type PaceInput = Omit<RoutineInput, 'goalLevels' | 'advanced'>;
 
@@ -61,18 +61,22 @@ interface Remaining {
   perStep: number;
 }
 
+/** One day of playing the plans forward: its plan, and the skills doing it would master. */
+interface PlayedDay {
+  plan: Plan;
+  mastered: string[];
+}
+
 /**
- * Plays the daily plans forward from today as if you did every workout as planned, to estimate when each skill gets
- * mastered. Each session a skill comes up moves its target along at your usual pace (faster with faster targets), and
- * the standard then has to be met in enough sessions in a row. `goalLevels` pushes goals like a date you're behind on;
- * with `until`, it stops once that skill is mastered.
+ * Plays the daily plans forward from today, without end, as if you did every workout as planned. Each session a skill
+ * comes up moves its target along at your usual pace (faster with faster targets), and the standard then has to be met
+ * in enough sessions in a row. Starts tomorrow once today's workout is saved. `goalLevels` pushes goals like a date
+ * you're behind on.
  */
-export function estimate(input: PaceInput, goalLevels: Record<string, PushLevel> = {}, until?: string): Estimates {
+function* playForward(input: PaceInput, goalLevels: Record<string, PushLevel>): Generator<PlayedDay, never> {
   const states = { ...input.progress.states };
   const status = { ...input.progress.status };
   const progress: Progress = { states, status };
-  const out: Estimates = Object.fromEntries(SKILLS.filter((s) => status[s.id] !== 'mastered').map((s) => [s.id, null]));
-  let open = Object.keys(out).length;
   const remaining = new Map<string, Remaining>();
   const remainingFor = (skill: Skill): Remaining => {
     let r = remaining.get(skill.id);
@@ -85,22 +89,19 @@ export function estimate(input: PaceInput, goalLevels: Record<string, PushLevel>
     }
     return r;
   };
-  // One-off changes to single dates can make a stretch of days look idle, so only count idle days after them.
-  const lastChange = [...Object.keys(input.dayChanges ?? {}), ...Object.keys(input.gearChanges ?? {})].sort().at(-1) ?? '';
   let logs = input.logs;
   // Once today's workout is saved, the next one is tomorrow. A max test logged on its own isn't a workout.
   let date = logs.some((l) => l.date === input.date && isWorkout(l)) ? addDays(input.date, 1) : input.date;
-  const end = addDays(input.date, HORIZON_YEARS * 365);
-  let idle = 0;
-  while (open > 0 && date < end && idle < STUCK_DAYS && !(until && out[until])) {
+  while (true) {
     const plan = buildPlan({ ...input, date, goalLevels, progress, logs });
-    const trained = plan.items.filter((i) => !i.light);
-    for (const item of trained) {
+    const mastered: string[] = [];
+    for (const item of plan.items) {
+      if (item.light) continue;
       const skill = getSkill(item.skillId);
       const r = remainingFor(skill);
       if (r.steps > 0) r.steps = Math.max(0, r.steps - (item.fast ? FAST_SPEEDUP : 1));
       else r.standard--;
-      const mastered = r.steps === 0 && r.standard <= 0;
+      const done = r.steps === 0 && r.standard <= 0;
       const st = states[skill.id];
       states[skill.id] = {
         ...st,
@@ -108,18 +109,17 @@ export function estimate(input: PaceInput, goalLevels: Record<string, PushLevel>
         streak: MASTERY_SESSIONS - Math.max(0, r.standard),
         sessions: st.sessions + 1,
         lastDate: date,
-        mastered,
-        masteredOn: mastered ? date : undefined,
+        mastered: done,
+        masteredOn: done ? date : undefined,
       };
-      if (!mastered) continue;
+      if (!done) continue;
       status[skill.id] = 'mastered';
-      out[skill.id] = date;
-      open--;
+      mastered.push(skill.id);
       for (const c of childrenOf(skill.id)) {
         if (status[c.id] === 'locked' && c.requires.every((id) => status[id] === 'mastered')) status[c.id] = 'unlocked';
       }
     }
-    idle = trained.length || date <= lastChange ? 0 : idle + 1;
+    yield { plan, mastered };
     const log: WorkoutLog = {
       id: date,
       date,
@@ -131,7 +131,46 @@ export function estimate(input: PaceInput, goalLevels: Record<string, PushLevel>
     logs = [log];
     date = addDays(date, 1);
   }
+}
+
+/**
+ * When each skill gets mastered, playing the daily plans forward (see `playForward`). With `until`, it stops once that
+ * skill is mastered.
+ */
+export function estimate(input: PaceInput, goalLevels: Record<string, PushLevel> = {}, until?: string): Estimates {
+  const out: Estimates = Object.fromEntries(SKILLS.filter((s) => input.progress.status[s.id] !== 'mastered').map((s) => [s.id, null]));
+  let open = Object.keys(out).length;
+  if (!open) return out;
+  // One-off changes to single dates can make a stretch of days look idle, so only count idle days after them.
+  const lastChange = [...Object.keys(input.dayChanges ?? {}), ...Object.keys(input.gearChanges ?? {})].sort().at(-1) ?? '';
+  const end = addDays(input.date, HORIZON_YEARS * 365);
+  let idle = 0;
+  for (const { plan, mastered } of playForward(input, goalLevels)) {
+    for (const id of mastered) out[id] = plan.date;
+    open -= mastered.length;
+    idle = plan.items.some((i) => !i.light) || plan.date <= lastChange ? 0 : idle + 1;
+    if (open <= 0 || idle >= STUCK_DAYS || (until && out[until]) || addDays(plan.date, 1) >= end) break;
+  }
   return out;
+}
+
+/**
+ * The plan for a day from today on, as if you did every workout before it as planned (see `playForward`), so rest days
+ * and which skills come up match what you'd get. Days are played forward as they're asked for and kept, so later days
+ * only play the days in between. Nothing for days before today, or for today once its workout is saved.
+ */
+export function planAhead(input: PaceInput, goalLevels: Record<string, PushLevel> = {}): (date: string) => Plan | undefined {
+  const days = playForward(input, goalLevels);
+  const plans = new Map<string, Plan>();
+  let last = '';
+  return (date) => {
+    while (last < date) {
+      const { plan } = days.next().value;
+      plans.set(plan.date, plan);
+      last = plan.date;
+    }
+    return plans.get(date);
+  };
 }
 
 /**

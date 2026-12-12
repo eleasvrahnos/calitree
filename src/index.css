@@ -722,8 +722,13 @@ button.week-day {
   cursor: pointer;
 }
 
-.week-day.editing {
+.week-day.selected {
   background: var(--elev);
+}
+
+/* Further ahead than plans go. */
+.week-day.out {
+  opacity: 0.3;
 }
 
 .week-day.changed .week-icon {
@@ -731,14 +736,66 @@ button.week-day {
   outline-offset: 2px;
 }
 
+.week-head {
+  align-items: center;
+}
+
+.week-head h2 {
+  margin: 0;
+}
+
+.week-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.week-nav .link-btn {
+  margin-right: 6px;
+}
+
+.week-nav .icon-btn {
+  width: 36px;
+  height: 36px;
+}
+
+.week-nav .icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* The day picked in the week. */
+.day-panel {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.day-panel .section-head {
+  align-items: center;
+}
+
+.day-panel h3 {
+  margin: 0;
+}
+
+.day-title {
+  margin: 2px 0 8px;
+}
+
+.day-assumed {
+  margin: 8px 0 0;
+}
+
 .day-change {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
+  margin: 8px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
 }
 
 .day-change p {
@@ -1518,9 +1575,56 @@ button.week-day {
   margin: 0;
 }
 
-.set-unit {
+.set-value {
   flex: 1;
   min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.set-value strong {
+  font-size: 1.05rem;
+}
+
+.set-list li.done .set-value strong {
+  color: var(--good);
+}
+
+/* Logging a set: shows the target and asks what you actually did. */
+.log-set {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  text-align: center;
+}
+
+.log-set-target strong {
+  font-size: 1.15rem;
+}
+
+.log-set-ask {
+  margin: 14px 0 8px;
+  font-weight: 600;
+}
+
+.log-set-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.log-set-entry .stepper button {
+  width: 52px;
+  height: 52px;
+}
+
+.log-set-entry .stepper input[type='number'] {
+  width: 72px;
+  font-size: 1.5rem;
+}
+
+.log-set-undo {
+  margin-right: auto;
 }
 
 .timer-btn {
@@ -1654,6 +1758,41 @@ button.week-day {
   background: var(--good);
 }
 
+.hold-sides {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hold-sides li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 96px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.hold-sides strong {
+  color: var(--text);
+  font-size: 1.2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.hold-sides li.current {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.hold-sides li.done strong {
+  color: var(--good);
+}
+
 .hold-ring span {
   display: grid;
   place-items: center;
@@ -1670,6 +1809,280 @@ button.week-day {
   min-width: 220px;
   padding: 18px 28px;
   font-size: 1.3rem;
+}
+
+/* ---------- Workout focus mode ---------- */
+
+.focus {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+.focus-where {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.focus-card {
+  border-left: 4px solid var(--branch, var(--border));
+}
+
+.focus-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.focus-title .exercise-name {
+  font-size: 1.3rem;
+}
+
+.focus-reason {
+  margin: 2px 0 6px;
+}
+
+.focus-card .figure {
+  max-width: 180px;
+}
+
+.focus-dose {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin: 6px 0 12px;
+  text-align: center;
+}
+
+.focus-dose > .muted {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.focus-dose strong {
+  font-size: clamp(2rem, 9vw, 2.8rem);
+  font-weight: 800;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-dose.done strong {
+  color: var(--good);
+}
+
+.focus-timer-btn {
+  display: flex;
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+.focus-timer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.focus-timer p {
+  margin: 0;
+}
+
+.focus-ring {
+  display: grid;
+  place-items: center;
+  width: min(46vw, 180px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent) calc(var(--pct) * 1%), var(--elev) 0);
+}
+
+.focus-ring span {
+  display: grid;
+  place-items: center;
+  width: 86%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--card);
+  font-size: clamp(2.2rem, 11vw, 3.2rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-timer-done {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 8px;
+  color: var(--good);
+  font-weight: 700;
+}
+
+.focus-checkin {
+  margin: 4px 0 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.focus-checkin-ask {
+  margin: 0 0 8px;
+  font-weight: 600;
+}
+
+.focus-rest {
+  display: grid;
+  gap: 10px;
+  border-color: var(--info);
+}
+
+.focus-rest-time {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+}
+
+.focus-rest-time strong {
+  font-size: 2.6rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-rest-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.focus-next {
+  margin: 0 0 8px;
+  text-align: center;
+}
+
+.focus-finish h2 {
+  margin: 0 0 8px;
+}
+
+.focus-finish-stats {
+  display: flex;
+  gap: 20px;
+  margin: 0 0 10px;
+}
+
+.focus-finish-stats strong {
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.focus-open {
+  margin: 4px 0 12px;
+  padding-left: 20px;
+}
+
+.focus-open li {
+  padding: 3px 0;
+}
+
+/* Back, Done and Skip stay at the bottom of the screen, whatever the card's height. */
+.focus-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr minmax(0, 2fr) 1fr;
+  padding-left: max(16px, calc((100% - 760px) / 2 + 16px));
+  padding-right: max(16px, calc((100% - 760px) / 2 + 16px));
+}
+
+.focus-bar > :first-child {
+  justify-self: start;
+}
+
+.focus-bar > :last-child {
+  justify-self: end;
+}
+
+.focus-primary {
+  min-width: 0;
+}
+
+.focus-primary-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.focus-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.focus-steps h3 {
+  margin: 12px 0 4px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.focus-steps li:first-child h3 {
+  margin-top: 0;
+}
+
+.focus-steps button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.focus-steps button.current {
+  background: var(--elev);
+  font-weight: 700;
+}
+
+.focus-tick {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+}
+
+.focus-tick.on {
+  border-color: var(--good);
+  background: var(--good);
+  color: #fff;
+}
+
+.focus-tick.blank {
+  visibility: hidden;
+}
+
+.focus-steps-label {
+  flex: 1;
+  min-width: 0;
 }
 
 /* ---------- History ---------- */

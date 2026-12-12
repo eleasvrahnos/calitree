@@ -26,6 +26,8 @@ export interface Settings {
   advancedDate?: string;
   autoRest: boolean;
   sound: boolean;
+  /** The workout screen as one list, or one step at a time. */
+  workoutView: 'list' | 'focus';
   setupDone: boolean;
   treeBranch: BranchId | 'all';
   /** How far the tree is zoomed, 1 being full size. */
@@ -48,6 +50,7 @@ export const DEFAULT_SETTINGS: Settings = {
   barOnClimbDays: false,
   autoRest: true,
   sound: true,
+  workoutView: 'list',
   setupDone: false,
   treeBranch: 'all',
   treeZoom: 1,

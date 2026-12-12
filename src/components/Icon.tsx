@@ -2,6 +2,7 @@ const PATHS: Record<string, string[]> = {
   external: ['M15 3h6v6', 'M10 14L21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
   back: ['M19 12H5', 'M12 19l-7-7 7-7'],
   next: ['M9 18l6-6-6-6'],
+  prev: ['M15 18l-6-6 6-6'],
   settings: ['M4 21v-7', 'M4 10V3', 'M12 21v-9', 'M12 8V3', 'M20 21v-5', 'M20 12V3', 'M1 14h6', 'M9 8h6', 'M17 16h6'],
   close: ['M18 6L6 18', 'M6 6l12 12'],
   check: ['M20 6L9 17l-5-5'],

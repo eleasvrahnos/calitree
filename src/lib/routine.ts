@@ -601,7 +601,10 @@ function climbDayPlan(ctx: Context): Plan {
   else {
     // Your harder push work needs its rest day, but easy pushing still balances the climbing.
     const easy = maintenanceSkill('push', ctx, new Set<Stress>(['pull', 'grip']));
-    if (easy) add(maintenanceCandidate(easy, 'Easy pushing to balance climbing'), true);
+    const note = ctx.blocked.has('push')
+      ? 'You trained pushing yesterday, so these are easy sets of a skill you’ve mastered, just to balance the climbing'
+      : 'Easy sets of a skill you’ve mastered, just to balance the climbing';
+    if (easy) add(maintenanceCandidate(easy, note), true);
   }
 
   if (input.barOnClimbDays) {
