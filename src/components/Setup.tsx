@@ -67,8 +67,8 @@ export default function Setup({ data, settings }: SetupProps) {
       <section className="card">
         <h2>1. Your week</h2>
         <p className="muted small">
-          On climbing days you get a short session for after climbing: pushing and mobility. The day before a climbing day skips
-          pulling and grip so you climb fresh.
+          On climbing days you get a short session for after climbing: pushing and mobility. The day before a climbing day has only one
+          pulling or grip exercise so you still climb fresh.
         </p>
         <ScheduleEditor schedule={schedule} onChange={setSchedule} />
         <p className="muted small">{SESSION_LENGTHS}</p>

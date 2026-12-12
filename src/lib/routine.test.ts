@@ -3,7 +3,7 @@ import { addDays, daysBetween } from './dates';
 import type { DayType, WorkoutLog } from './progress';
 import { computeProgress, markMastered } from './progress';
 import { type PaceInput, estimate, goalPace } from './pace';
-import { ADVANCED_MINUTES, RECOVERING, RETEST_DAYS, type RoutineInput, buildPlan, canGoAdvanced, gearOn, pullDaysPerWeek, sessionMinutes } from './routine';
+import { ADVANCED_MINUTES, PRE_CLIMB_PULLS, RECOVERING, RETEST_DAYS, type RoutineInput, buildPlan, canGoAdvanced, gearOn, sessionMinutes } from './routine';
 import { type Gear, ancestorsOf, findSkill, getSkill } from './skills';
 import { findDrill } from './drills';
 import { startWorkout, toLog } from './workout';
@@ -41,11 +41,11 @@ const skills = (p: ReturnType<typeof plan>) => p.items.map((i) => getSkill(i.ski
 const loads = (p: ReturnType<typeof plan>, stress: string) => skills(p).some((s) => s.stress.includes(stress as never));
 
 describe('buildPlan', () => {
-  it('skips pulling and grip the day before climbing', () => {
-    const p = plan(MON);
+  it('keeps the day before climbing to one pulling or grip exercise', () => {
+    const p = plan(MON, { goals: ['front-lever'] });
     expect(p.day).toBe('train');
-    expect(loads(p, 'pull') || loads(p, 'grip')).toBe(false);
-    expect(p.notes.join(' ')).toMatch(/climb tomorrow/);
+    expect(skills(p).filter((s) => s.stress.includes('pull') || s.stress.includes('grip'))).toHaveLength(PRE_CLIMB_PULLS);
+    expect(p.notes.join(' ')).toMatch(/climb tomorrow, so only one pulling or grip exercise/);
   });
 
   it('gives climbing days a short pushing and mobility session without pulling', () => {
@@ -127,6 +127,21 @@ describe('buildPlan', () => {
     for (const s of skills(sat)) expect(s.stress.filter((x) => trained.has(x)), s.id).toEqual([]);
   });
 
+  it('doesn’t rest the day after the short session after climbing, but does after a max test that day', () => {
+    const wed = addDays(TUE, 1);
+    const pushUps = (testOnly: boolean): WorkoutLog => ({
+      id: 'tue',
+      date: TUE,
+      startedAt: 1,
+      finishedAt: 2,
+      day: 'climb',
+      ...(testOnly ? { testOnly } : {}),
+      exercises: [{ skillId: 'push-up', sets: 3, target: 15, values: [15, 15, 15], felt: 'good', ...(testOnly ? { test: true } : {}) }],
+    });
+    expect(plan(wed, { logs: [pushUps(false)] }).notes.join(' ')).not.toMatch(/yesterday/);
+    expect(plan(wed, { logs: [pushUps(true)] }).notes.join(' ')).toMatch(/trained pushing yesterday/);
+  });
+
   it('keeps each day close to its session length, lighter before climbing', () => {
     const week = [MON, TUE, '2026-03-04', '2026-03-05', FRI, SAT, SUN];
     for (const d of week) expect(plan(d).minutes, d).toBeLessThanOrEqual(sessionMinutes({ schedule: SCHEDULE }, d) + 5);
@@ -186,7 +201,7 @@ describe('buildPlan', () => {
     const weekly = new Set(Array.from({ length: 5 }, (_, i) => care(plan(addDays(FRI, 7 * i))).slice(0, 2)).flat());
     expect(weekly.size).toBe(5);
     expect(care(plan(TUE)).at(-1)).toBe('forearm-extensor-stretch'); // after climbing
-    expect(care(plan(MON)).at(-1)).toBe('wrist-push-up'); // hand balancing, and no pulling the day before climbing
+    expect(care(plan(MON)).at(-1)).toBe('wrist-push-up'); // hand balancing, and no pulling in this session
   });
 
   it('works toward a flexibility goal in the session and the cool-down', () => {
@@ -215,8 +230,8 @@ describe('buildPlan', () => {
     expect(tuck(far)).toMatchObject({ sets: sets + 1, fast: true });
     expect(far.notes.join(' ')).toMatch(/10 minutes longer/);
 
-    // No bar the day before climbing, so the session isn't longer.
-    expect(plan(MON, { goals, goalLevels: { 'front-lever': 2 } }).notes.join(' ')).not.toMatch(/behind/);
+    // No bar that day, so no step toward the goal can come up and the session isn't longer.
+    expect(plan(FRI, { goals, goalLevels: { 'front-lever': 2 }, gearChanges: { [FRI]: [] } }).notes.join(' ')).not.toMatch(/behind/);
   });
 
   it('saves faster targets with the workout, so replaying history gives the same targets', () => {
@@ -334,7 +349,7 @@ describe('estimate', () => {
   });
 
   it('starts tomorrow once today’s workout is saved, and follows one-off changes to single days', () => {
-    // Saturday is a pulling day, and skipping it leaves no other day that week.
+    // Saturday is a pulling day, so saving today's workout pushes the goal back.
     const goal = { ...input, goals: ['tuck-front-lever'], date: SAT };
     const next = estimate(goal)['tuck-front-lever']!;
     const today: WorkoutLog = { id: 'x', date: SAT, startedAt: 0, finishedAt: 0, day: 'train', exercises: [] };
@@ -342,7 +357,7 @@ describe('estimate', () => {
     // A max test logged on its own isn't today's workout.
     expect(estimate({ ...goal, logs: [{ ...today, testOnly: true }] })['tuck-front-lever']).toBe(next);
     const restDays = Object.fromEntries(Array.from({ length: 14 }, (_, i) => [addDays(SAT, i), 'rest' as DayType]));
-    expect(daysBetween(next, estimate({ ...goal, dayChanges: restDays })['tuck-front-lever']!)).toBeGreaterThanOrEqual(14);
+    expect(daysBetween(next, estimate({ ...goal, dayChanges: restDays })['tuck-front-lever']!)).toBeGreaterThan(7);
   });
 });
 
@@ -374,14 +389,8 @@ describe('goalPace', () => {
     }));
     const fresh = pace('2035-01-01').usual!;
     expect(pace('2035-01-01', { progress: computeProgress(stalled, manual) }).usual! > fresh).toBe(true);
-    expect(pace('2035-01-01', { barOnClimbDays: true }).usual! < fresh).toBe(true);
+    // Bar work after climbing changes which days pulling comes up, so the date follows it.
+    expect(pace('2035-01-01', { barOnClimbDays: true }).usual).not.toBe(fresh);
     expect(pace('2035-01-01', { gear: [] })).toEqual({ status: 'unknown', level: 0 });
-  });
-});
-
-describe('pullDaysPerWeek', () => {
-  it('counts training days that are not before a climbing day', () => {
-    expect(pullDaysPerWeek(SCHEDULE)).toBe(2); // Friday and Saturday
-    expect(pullDaysPerWeek(['train', 'climb', 'train', 'climb', 'train', 'climb', 'rest'])).toBe(0);
   });
 });

@@ -1,5 +1,6 @@
 import { WEEKDAYS } from '../lib/dates';
 import type { DayType } from '../lib/progress';
+import { PRE_CLIMB_PULLS } from '../lib/routine';
 import Icon, { type IconName } from './Icon';
 
 const TYPES: { value: DayType; label: string; icon: IconName }[] = [
@@ -20,7 +21,11 @@ export default function ScheduleEditor({ schedule, onChange }: { schedule: DayTy
           <li key={d}>
             <span className="schedule-day">
               {WEEKDAYS[d]}
-              {preClimb && <span className="muted tiny block">no bar work, climbing next</span>}
+              {preClimb && (
+                <span className="muted tiny block">
+                  {PRE_CLIMB_PULLS} pulling exercise{PRE_CLIMB_PULLS === 1 ? '' : 's'}, climbing next
+                </span>
+              )}
             </span>
             <div className="segmented">
               {TYPES.map((t) => (

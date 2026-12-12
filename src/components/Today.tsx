@@ -3,7 +3,7 @@ import { WEEKDAYS, WEEKDAYS_SHORT, addDays, dateKey, daysBetween, formatDate, fo
 import { CANT_ESTIMATE, type Estimates, type GoalPace, describePace, planAhead } from '../lib/pace';
 import { type DayType, type Progress, type WorkoutLog, goalProgress, isWorkout, sortLogs } from '../lib/progress';
 import { branchRanks, formatValue, rankValue } from '../lib/ranks';
-import { ADVANCED_MINUTES, type Drill, type Plan, type Week, buildPlan, canGoAdvanced, dayTypeOn, gearOn, noPullOn, pullDaysPerWeek } from '../lib/routine';
+import { ADVANCED_MINUTES, type Drill, type Plan, PRE_CLIMB_PULLS, type Week, buildPlan, canGoAdvanced, dayTypeOn, gearOn, isPreClimb } from '../lib/routine';
 import { type Settings, type UserData, changeDay, changeDayGear, peersFor, updateSettings } from '../lib/storage';
 import { BRANCHES, GEAR, type Gear, ancestorsOf, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
 import type { ActiveWorkout } from '../lib/workout';
@@ -310,7 +310,6 @@ export default function Today({ data, progress, settings, estimates, paces, acti
   const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
   // Plans before this day count only on workouts you've saved.
   const firstPlanned = doneToday.length ? addDays(date, 1) : date;
-  const pullDays = pullDaysPerWeek(settings.schedule);
   const goals = data.goals.filter((g) => progress.status[g] !== undefined);
   const ranks = branchRanks(progress, input.peers);
 
@@ -418,7 +417,7 @@ export default function Today({ data, progress, settings, estimates, paces, acti
                 <span className={`week-icon type-${type}`}>
                   <Icon name={logged.has(d) ? 'check' : icon} size={16} />
                 </span>
-                <span className="tiny muted">{type === 'train' && noPullOn(input, d, type) ? 'no bar' : type}</span>
+                <span className="tiny muted">{type === 'train' && isPreClimb(input, d) ? `${PRE_CLIMB_PULLS} pull` : type}</span>
               </>
             );
             return d > lastDay ? (
@@ -444,12 +443,6 @@ export default function Today({ data, progress, settings, estimates, paces, acti
           onOpenSkill={onOpenSkill}
           onOpenDrill={onOpenDrill}
         />
-        {pullDays === 0 && settings.schedule.includes('climb') && !settings.barOnClimbDays && (
-          <p className="muted small">
-            Every training day is the day before a climbing day, so bar skills never come up. Climbing covers your pulling, or turn on
-            “Bar skills after climbing” in Settings.
-          </p>
-        )}
       </section>
 
       <section className="card">

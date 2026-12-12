@@ -150,35 +150,28 @@ export function isPreClimb(week: Week, date: string): boolean {
   return dayTypeOn(week, addDays(date, 1)) === 'climb';
 }
 
-/** Whether bar and grip work is off for the day: climbing days and the day before. */
-export function noPullOn(week: Week, date: string, day = dayTypeOn(week, date)): boolean {
-  return day === 'climb' || isPreClimb(week, date);
-}
+/**
+ * How many pulling or grip exercises the day before climbing can have, so you still climb fresh. Climbing days have none,
+ * apart from the bar skill you can choose to add after climbing.
+ */
+export const PRE_CLIMB_PULLS = 1;
 
-/** The next `count` days with their type, starting at `date`. */
-export function weekAhead(week: Week, date: string, count = 7) {
-  return Array.from({ length: count }, (_, i) => {
-    const d = addDays(date, i);
-    const day = dayTypeOn(week, d);
-    return { date: d, day, noPull: noPullOn(week, d, day) };
-  });
-}
-
-/** Training days in your usual week where pulling is allowed. */
-export function pullDaysPerWeek(schedule: DayType[]): number {
-  return weekAhead({ schedule }, '2024-01-07').filter((d) => d.day === 'train' && !d.noPull).length;
-}
+const loadsGrip = (skill: Skill) => skill.stress.includes('pull') || skill.stress.includes('grip');
 
 /** Whether a date can have an Advanced session: regular training days, not the lighter day before climbing. */
 export function canGoAdvanced(week: Week, date: string): boolean {
   return dayTypeOn(week, date) === 'train' && !isPreClimb(week, date);
 }
 
-/** Stresses loaded by hard work logged on `date`. Light maintenance sets don't count. */
+/**
+ * Stresses loaded by hard work logged on `date`, which rest the next day. Light maintenance sets don't count, and neither
+ * does the short session after climbing, so the training days after climbing stay open. A max test logged on its own
+ * always counts.
+ */
 export function stressesOn(logs: WorkoutLog[], date: string): Set<Stress> {
   const out = new Set<Stress>();
   for (const log of logs) {
-    if (log.date !== date) continue;
+    if (log.date !== date || (log.day === 'climb' && !log.testOnly)) continue;
     for (const ex of log.exercises) {
       if (ex.values.length && !ex.light) findSkill(ex.skillId)?.stress.forEach((s) => out.add(s));
     }
@@ -672,7 +665,11 @@ function restDayPlan(ctx: Context): Plan {
 function trainDayPlan(ctx: Context): Plan {
   const { input } = ctx;
   const notes: string[] = [];
-  if (noPullOn(input, input.date, 'train')) notes.push('You climb tomorrow, so no pulling or grip work today.');
+  const preClimb = isPreClimb(input, input.date);
+  if (preClimb) {
+    const limit = PRE_CLIMB_PULLS === 1 ? 'only one pulling or grip exercise' : `at most ${PRE_CLIMB_PULLS} pulling or grip exercises`;
+    notes.push(`You climb tomorrow, so ${limit} today.`);
+  }
   const yesterday = RECOVERING.filter((s) => stressesOn(input.logs, addDays(input.date, -1)).has(s));
   if (yesterday.length) {
     const names = yesterday.map((s) => STRESS_NAMES[s]).join(' and ');
@@ -708,11 +705,14 @@ function trainDayPlan(ctx: Context): Plan {
     }
   }
   const byScore = (a: Candidate, b: Candidate) => b.score - a.score || a.skill.id.localeCompare(b.skill.id);
+  let pulls = 0;
   for (const c of [...firsts.sort(byScore), ...seconds.sort(byScore)]) {
+    if (preClimb && loadsGrip(c.skill) && pulls >= PRE_CLIMB_PULLS) continue;
     const t = itemSeconds(c);
     if (t <= remaining || chosen.length < 2) {
       chosen.push(c);
       remaining -= t;
+      if (loadsGrip(c.skill)) pulls++;
     }
   }
   if (!chosen.length) notes.push('Everything you can train needs a rest today, so it’s stretching only.');
@@ -747,7 +747,7 @@ function trainDayPlan(ctx: Context): Plan {
 export function buildPlan(input: RoutineInput): Plan {
   const day = dayTypeOn(input, input.date);
   const blocked = new Set<Stress>(RECOVERING.filter((s) => stressesOn(input.logs, addDays(input.date, -1)).has(s)));
-  if (noPullOn(input, input.date, day)) {
+  if (day === 'climb') {
     blocked.add('pull');
     blocked.add('grip');
   }

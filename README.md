@@ -99,7 +99,7 @@ sessions, so Advanced ones put you ahead.
 
 Climbing on a different day just once? Tap today or a later day under **This week** on the home screen, tap **Change
 this day** and pick Train, Climb or Rest. It changes only that date (shown with a dashed ring), and the plans around it follow: the
-day before it skips pulling and grip. If you're skipping your usual climbing day, tap that one too and make it Train or
+day before it keeps to one pulling or grip exercise. If you're skipping your usual climbing day, tap that one too and make it Train or
 Rest. Pick the usual type again to undo a change.
 
 **Equipment:** in Settings, tick what you have every day (a pull-up bar by default) and what your climbing gym has (dip
@@ -116,10 +116,11 @@ you never have the gear for are dimmed. For one day with different equipment, ta
   a cool-down. No pulling or grip. If your harder pushing needs its rest day, it's easy push-ups instead. You can turn the
   session off (you still get the cool-down stretches), or add one bar skill (like the front lever) in Settings. It gets
   its full sets, so those sessions count toward mastering it.
-- **The day before a climbing day:** no pulling or grip work, so you climb fresh.
+- **The day before a climbing day:** only one pulling or grip exercise, so you still climb fresh.
 - **Rest days:** a stretching session and a little handstand practice.
 - **Recovery:** pushing, pulling, core and legs each get a day off after a hard session. Handstand balance work and
-  stretching can be done every day. Easy maintenance sets don't count.
+  stretching can be done every day. Easy maintenance sets don't count, and neither does the short session after
+  climbing, so the training days after climbing stay open. A max test always counts.
 
 ### Shoulder care
 
@@ -154,8 +155,8 @@ screen then say whether you're on track and roughly when you'd get there.
 
 The estimate adds up what's left on the way: for each step, the target steps up to the standard plus the two sessions
 at the standard, divided by how often your usual week gives that step. For example, with climbing on Tuesday and
-Thursday, bar work only fits on Friday (Saturday rests the pulling), so it's once a week; with **Bar skills after
-climbing** on it's three times. Steps in different branches (like pull-ups and the hollow hold before the tuck front
+Thursday, bar work fits as the one pulling exercise on Monday and Wednesday and on Friday (Saturday rests the pulling).
+With **Bar skills after climbing** on it also comes up after you climb. Steps in different branches (like pull-ups and the hollow hold before the tuck front
 lever) count side by side. At first it assumes about two of every three sessions move a target up; once you've trained
 the goal's steps, it goes by how fast your own targets have actually risen.
 
@@ -166,8 +167,8 @@ the goal's steps, it goes by how fast your own targets have actually risen.
   Training days are 10 minutes longer.
 - **Out of reach**, even with all that: workouts push as hard as they can, and you get a more realistic date to aim for.
 
-Only the goal's unmastered steps get harder, and only when they come up anyway; the day before climbing still has no bar
-work. The extra set is extra practice: targets and mastery go by your best sets, as many as the standard asks for. If a
+Only the goal's unmastered steps get harder, and only when they come up anyway; the day before climbing still has only
+one pulling exercise. The extra set is extra practice: targets and mastery go by your best sets, as many as the standard asks for. If a
 step needs equipment you don't have, or your week never gives it, there's no estimate.
 
 ### How targets change
