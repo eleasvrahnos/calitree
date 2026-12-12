@@ -215,7 +215,10 @@ export function computeProgress(logs: WorkoutLog[], manual: ManualMastery = {}, 
   }
   const status: Record<string, Status> = {};
   for (const s of SKILLS) {
-    status[s.id] = states[s.id].mastered ? 'mastered' : s.requires.every((r) => states[r].mastered) ? 'unlocked' : 'locked';
+    const st = states[s.id];
+    // A skill you've already done (in a workout, a max test or Find my level) stays open when new steps are added before it.
+    const open = st.sessions > 0 || st.best > 0 || s.requires.every((r) => states[r].mastered);
+    status[s.id] = st.mastered ? 'mastered' : open ? 'unlocked' : 'locked';
   }
   return { states, status };
 }

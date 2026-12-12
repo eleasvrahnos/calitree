@@ -73,6 +73,34 @@ export const DRILLS: DrillInfo[] = [
     demo: 'prone Y T W raises',
   },
   {
+    id: 'external-rotation',
+    name: 'Side-lying external rotation',
+    howTo: 'Lie on your side with a rolled towel between your top elbow and your ribs, elbow bent to 90° and forearm across your stomach. Keeping the elbow on the towel, turn the forearm up toward the ceiling, pause, and lower slowly. A water bottle in your hand makes it harder.',
+    cues: ['Elbow stays against your side', 'About 3 seconds down', 'Light is right: this is for the small rotator cuff muscles'],
+    demo: 'side lying external rotation',
+  },
+  {
+    id: 'wall-slide',
+    name: 'Wall slides',
+    howTo: 'Stand with your back against a wall, feet a small step away, and press your forearms and the backs of your hands to the wall, elbows bent at shoulder height like a W. Slide your arms up the wall as far as you can while they stay in contact, then pull them back down, squeezing your shoulder blades down.',
+    cues: ['Ribs down, lower back close to the wall', 'Shoulders away from your ears', 'Only as high as you can keep contact'],
+    demo: 'wall slides shoulder exercise',
+  },
+  {
+    id: 'prone-swimmer',
+    name: 'Prone swimmers',
+    howTo: 'Lie face down with your forehead on a folded towel and your arms overhead, lifted a few centimetres off the floor. Sweep them out to the sides and down until your hands reach your lower back, bending your elbows at the end, then sweep back to overhead without touching the floor.',
+    cues: ['Arms stay off the floor the whole time', 'Shoulder blades back and down', 'Slow and smooth'],
+    demo: 'prone swimmers shoulder exercise',
+  },
+  {
+    id: 'wrist-push-up',
+    name: 'Wrist push-ups',
+    howTo: 'On hands and knees with your palms flat and fingers forward, lean your weight over your hands and lift the heels of your hands off the floor, rolling up onto your fingers and the front of your palms, then lower slowly. Then turn your hands over and do a few gently on the backs of your hands.',
+    cues: ['Start with little weight and add more as it gets easy', 'Slow and controlled', 'Stop if anything pinches'],
+    demo: 'wrist push ups handstand prep',
+  },
+  {
     id: 'forearm-extensor-stretch',
     name: 'Forearm extensor stretch',
     howTo: 'Hold one arm straight in front of you, palm down. With the other hand, gently bend the wrist down and pull the back of the hand toward you until you feel a stretch along the top of the forearm.',
@@ -80,6 +108,7 @@ export const DRILLS: DrillInfo[] = [
     demo: 'forearm extensor stretch',
   },
   {
+    // The cool-down now uses the chest stretch in the tree; this stays for workouts saved before.
     id: 'doorway-chest-stretch',
     name: 'Doorway chest stretch',
     howTo: 'Put your forearm against a door frame with the elbow at shoulder height. Step through with the same-side foot and turn your chest away until you feel a stretch across the chest and the front of the shoulder.',

@@ -1,6 +1,8 @@
 import * as core from './skills-core';
 import * as handstand from './skills-handstand';
+import * as legs from './skills-legs';
 import * as levers from './skills-levers';
+import * as mobility from './skills-mobility';
 import * as planche from './skills-planche';
 import * as pull from './skills-pull';
 import type { RankLadder } from './ranks';
@@ -32,13 +34,13 @@ export const BRANCHES: Branch[] = [
   { id: 'push', name: 'Push', color: '#f0803c', blurb: 'Push-ups to the one-arm push-up, dips and the planche.' },
   { id: 'balance', name: 'Balance', color: '#b383e8', blurb: 'Handstands, handstand push-ups and arm balances.' },
   { id: 'core', name: 'Core', color: '#e0b030', blurb: 'Body tension, L-sits, dragon flags, hanging leg raises and the human flag.' },
-  { id: 'pull', name: 'Pull', color: '#4fa3e8', blurb: 'Bar work: pull-ups, front and back levers, the muscle-up and one-arm pull-up.' },
-  { id: 'legs', name: 'Legs', color: '#7cb342', blurb: 'Squats to pistols and shrimp squats, plus hamstrings.' },
+  { id: 'pull', name: 'Pull', color: '#4fa3e8', blurb: 'Rows with no bar needed, then pull-ups, front and back levers, the muscle-up and one-arm pull-up.' },
+  { id: 'legs', name: 'Legs', color: '#7cb342', blurb: 'Squats to pistols and shrimp squats, plus sissy squats, hamstrings, inner thighs, calves and jumping.' },
   {
     id: 'mobility',
     name: 'Mobility',
     color: '#3fbfb0',
-    blurb: 'Stretches toward the front and middle splits, pancake and bridge, plus hips, shoulders, forearms and ankles for climbing.',
+    blurb: 'Stretches toward the front and middle splits, pancake and bridge, plus hips, shoulders, chest, upper back, forearms and ankles for climbing.',
   },
 ];
 
@@ -1918,6 +1920,56 @@ const DEFS: SkillDef[] = [
 
   // ---------- Push: dips ----------
   {
+    id: 'support-hold',
+    name: 'Support hold',
+    branch: 'push',
+    lane: 5,
+    tier: 1,
+    measure: 'hold',
+    gear: ['dipBars'],
+    standard: { sets: 3, value: 30 },
+    ranks: ['bronze', 10, 30, 60, 90, 120],
+    start: 10,
+    stress: ['push'],
+    summary: 'Hold yourself up on straight arms between the bars: the top of a dip, and the first step on bars and rings.',
+    howTo: 'Jump or step up between the bars and hold yourself up on locked arms, body straight and feet off the floor.',
+    cues: ['Push the bars away, shoulders down from your ears', 'Arms locked', 'Squeeze your legs together'],
+  },
+  {
+    id: 'negative-dip',
+    name: 'Negative dip',
+    branch: 'push',
+    lane: 5,
+    tier: 2,
+    measure: 'reps',
+    gear: ['dipBars'],
+    requires: ['support-hold', 'push-up'],
+    standard: { sets: 3, value: 6 },
+    ranks: ['silver', 1, 6, 12],
+    start: 3,
+    stress: ['push'],
+    summary: 'Lower yourself slowly from the top of a dip. Builds the strength for your first full dips.',
+    howTo: 'From a support hold, lower yourself as slowly as you can until your shoulders are just below your elbows. Step or jump back up to the top for the next rep.',
+    cues: ['Aim for 3–5 seconds down', 'Lean slightly forward', 'Stop where your shoulders feel comfortable'],
+  },
+  {
+    id: 'rings-support-hold',
+    name: 'Rings support hold',
+    branch: 'push',
+    lane: 6,
+    tier: 3,
+    measure: 'hold',
+    gear: ['rings'],
+    requires: ['support-hold'],
+    standard: { sets: 3, value: 30 },
+    ranks: ['silver', 5, 15, 30, 60],
+    start: 10,
+    stress: ['push'],
+    summary: 'A support hold on rings, which wobble and try to drift apart. The base for rings dips and muscle-ups.',
+    howTo: 'Jump up to support on the rings with straight arms and the rings close to your sides. Hold still, then turn the rings out so your palms face a little forward.',
+    cues: ['Rings tight against your sides', 'Arms locked, shoulders down', 'Turn the rings out once you’re steady'],
+  },
+  {
     id: 'dip',
     name: 'Dip',
     branch: 'push',
@@ -1925,7 +1977,7 @@ const DEFS: SkillDef[] = [
     tier: 3,
     measure: 'reps',
     gear: ['dipBars'],
-    requires: ['push-up'],
+    requires: ['negative-dip'],
     standard: { sets: 3, value: 12 },
     ranks: ['gold', 1, 10, 20, 30, 40, 55, 75],
     start: 5,
@@ -1942,7 +1994,7 @@ const DEFS: SkillDef[] = [
     tier: 4,
     measure: 'reps',
     gear: ['rings'],
-    requires: ['dip'],
+    requires: ['dip', 'rings-support-hold'],
     standard: { sets: 3, value: 10 },
     ranks: ['platinum', 1, 8, 15, 25, 35],
     start: 3,
@@ -2087,7 +2139,7 @@ function place(defs: SkillDef[]): (SkillDef & { lane: number; tier: number })[] 
   });
 }
 
-const SECTIONS: SkillSection[] = [handstand, planche, core, pull, levers];
+const SECTIONS: SkillSection[] = [handstand, planche, core, pull, levers, legs, mobility];
 
 function applyPatches(defs: SkillDef[]): SkillDef[] {
   const out = new Map(defs.map((d) => [d.id, d]));

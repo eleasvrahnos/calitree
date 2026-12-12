@@ -103,13 +103,13 @@ describe('buildPlan', () => {
     expect(gearOn({ ...week, gearChanges: { [TUE]: ['rings'] } }, TUE)).toEqual(['rings']);
     expect(gearOn({ ...week, gearChanges: { [TUE]: [] } }, TUE)).toEqual([]);
 
-    // Dips on the way to a rings-dip goal come up after climbing only when the gym has dip bars.
+    // The first dip-bar step on the way to a rings-dip goal comes up after climbing only when the gym has dip bars.
     const goals = ['rings-dip'];
     const ids = (p: ReturnType<typeof plan>) => p.items.map((i) => i.skillId);
-    expect(ids(plan(TUE, { goals, gymGear: ['dipBars', 'rings'] }))).toContain('dip');
-    expect(ids(plan(TUE, { goals }))).not.toContain('dip');
-    expect(ids(plan(FRI, { goals }))).not.toContain('dip');
-    expect(ids(plan(FRI, { goals, gearChanges: { [FRI]: ['bar', 'dipBars'] } }))).toContain('dip');
+    expect(ids(plan(TUE, { goals, gymGear: ['dipBars', 'rings'] }))).toContain('support-hold');
+    expect(ids(plan(TUE, { goals }))).not.toContain('support-hold');
+    expect(ids(plan(FRI, { goals }))).not.toContain('support-hold');
+    expect(ids(plan(FRI, { goals, gearChanges: { [FRI]: ['bar', 'dipBars'] } }))).toContain('support-hold');
   });
 
   it('rests whatever was trained yesterday', () => {
@@ -179,6 +179,16 @@ describe('buildPlan', () => {
     for (const d of drills) expect(d.skillId ? findSkill(d.skillId) : findDrill(d.drillId ?? ''), d.name).toBeDefined();
   });
 
+  it('changes shoulder care from day to day, and fits the forearm or wrist drill to the session', () => {
+    const care = (p: ReturnType<typeof plan>) => p.finisher.map((d) => d.drillId);
+    expect(care(plan(FRI)).slice(0, 2)).not.toEqual(care(plan(SAT)).slice(0, 2));
+    // Even a session on the same weekday every week goes through all the shoulder drills.
+    const weekly = new Set(Array.from({ length: 5 }, (_, i) => care(plan(addDays(FRI, 7 * i))).slice(0, 2)).flat());
+    expect(weekly.size).toBe(5);
+    expect(care(plan(TUE)).at(-1)).toBe('forearm-extensor-stretch'); // after climbing
+    expect(care(plan(MON)).at(-1)).toBe('wrist-push-up'); // hand balancing, and no pulling the day before climbing
+  });
+
   it('works toward a flexibility goal in the session and the cool-down', () => {
     const p = plan(MON, { goals: ['front-split'] });
     const path = ancestorsOf('front-split');
@@ -240,9 +250,9 @@ describe('Advanced sessions', () => {
     expect(advanced.minutes).toBeGreaterThan(normal.minutes);
     expect(advanced.minutes - normal.minutes).toBeLessThanOrEqual(ADVANCED_MINUTES);
 
-    // Push-up is lower down its rank ladder than the easier knee push-up, so it gets tested.
+    // The squat is lower down its rank ladder than the push-up or anything else the session trains, so it gets tested.
     const test = advanced.items.find((i) => i.test)!;
-    expect(test).toMatchObject({ skillId: 'push-up', sets: 1, target: 15, rankUpAt: 18 });
+    expect(test).toMatchObject({ skillId: 'squat', sets: 1, target: 25, rankUpAt: 35 });
     const firstStrength = advanced.items.findIndex((i) => i.role === 'strength' && !i.test);
     expect(advanced.items.indexOf(test)).toBeLessThan(firstStrength);
 
@@ -261,9 +271,9 @@ describe('Advanced sessions', () => {
   });
 
   it('tests a different skill when one was tested in the last three weeks', () => {
-    const testedOn = (date: string) => plan(FRI, { advanced: true, logs: [maxTest(date, 'push-up', 15)] }).items.find((i) => i.test)!.skillId;
-    expect(testedOn(addDays(FRI, -7))).not.toBe('push-up');
-    expect(testedOn(addDays(FRI, -RETEST_DAYS))).toBe('push-up');
+    const testedOn = (date: string) => plan(FRI, { advanced: true, logs: [maxTest(date, 'squat', 25)] }).items.find((i) => i.test)!.skillId;
+    expect(testedOn(addDays(FRI, -7))).not.toBe('squat');
+    expect(testedOn(addDays(FRI, -RETEST_DAYS))).toBe('squat');
   });
 
   it('adds an extra set instead when no exercise fits, but not to goal steps that already have one, and stops at an hour', () => {
@@ -286,8 +296,8 @@ describe('Advanced sessions', () => {
       ...active,
       exercises: active.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ value: e.test ? 20 : s.value, done: true })) })),
     };
-    const before = computeProgress([], manual).states['push-up'];
-    const after = computeProgress([toLog(workout, 2)], manual).states['push-up'];
+    const before = computeProgress([], manual).states.squat;
+    const after = computeProgress([toLog(workout, 2)], manual).states.squat;
     expect(after).toEqual({ ...before, best: 20, rankBest: 20, lastTest: FRI });
   });
 });
@@ -305,6 +315,22 @@ describe('estimate', () => {
     expect(estimate({ ...input, barOnClimbDays: true })['tuck-front-lever']! < tuck).toBe(true);
     // Rings aren't in your equipment, so ring skills never come up.
     expect(usual['rings-dip']).toBeNull();
+  });
+
+  it('counts the steps before a skill as mastered once the plans master it, even steps added after you started it', () => {
+    const dips = ['2026-02-24', '2026-02-26'].map(
+      (date, i): WorkoutLog => ({
+        id: `d${i}`,
+        date,
+        startedAt: i,
+        finishedAt: i,
+        day: 'train',
+        exercises: [{ skillId: 'dip', sets: 3, target: 10, values: [10, 10, 10], felt: 'good' }],
+      }),
+    );
+    const dates = estimate({ ...input, gear: ['bar', 'dipBars'], progress: computeProgress(dips, manual), logs: dips });
+    expect(dates['support-hold']! <= dates.dip!).toBe(true);
+    expect(dates['negative-dip']! <= dates.dip!).toBe(true);
   });
 
   it('starts tomorrow once today’s workout is saved, and follows one-off changes to single days', () => {

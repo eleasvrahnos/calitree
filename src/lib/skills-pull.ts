@@ -1,12 +1,99 @@
 import type { SkillDef, SkillPatch } from './skills';
 
-// Pull-up variations and muscle-ups (pull branch).
+// Rows, pull-up variations and muscle-ups (pull branch).
 // Every skill here has no drawing yet; it shows a placeholder.
 
 const MU_BAR = 'A bar you can get on top of, like a playground or gym bar. A doorway bar won’t work.';
 const SWING_BAR = 'A solid, fixed bar you can swing on, like a playground or gym bar, with clear space all round and a mat or soft ground underneath. Never a doorway bar.';
+const ROW_ANCHOR =
+  'Something sturdy at about waist height to lie under and hold: a heavy table you can grip by the edge, a low bar or railing, or rings. Check that it can’t tip or slide before you pull on it.';
 
 export const DEFS: SkillDef[] = [
+  // ---------- Rows: horizontal pulling, no pull-up bar needed ----------
+  {
+    id: 'incline-row',
+    name: 'Incline row',
+    branch: 'pull',
+    lane: 1,
+    tier: 0,
+    measure: 'reps',
+    standard: { sets: 3, value: 15 },
+    ranks: ['bronze', 1, 15, 30, 50],
+    start: 8,
+    summary: 'The easiest pull: lean back from something sturdy and pull yourself in. Balances all the pushing, and needs no bar.',
+    howTo: 'Hold something sturdy at about chest height, like both sides of a door frame, a railing or rings. Walk your feet in, lean back with straight arms and a straight body, then pull your chest to your hands and lower with control. The further you lean back, the harder it gets.',
+    cues: ['Squeeze your shoulder blades together first', 'Body straight from head to heels', 'Elbows close to your sides'],
+    equipment: 'Something sturdy to hold at chest height: both sides of a door frame, a railing, or rings or a bar set high.',
+  },
+  {
+    id: 'inverted-row',
+    name: 'Inverted row',
+    branch: 'pull',
+    lane: 1,
+    tier: 1,
+    measure: 'reps',
+    requires: ['incline-row'],
+    standard: { sets: 3, value: 12 },
+    ranks: ['silver', 3, 12, 20, 30, 40],
+    start: 5,
+    summary: 'Also called the Australian pull-up: a row with your body level under a table or low bar. The pulling partner of the push-up.',
+    howTo: 'Lie under a sturdy table, a waist-high bar or rings and grip the edge or bar a little wider than your shoulders. With your heels on the floor and your body straight, pull your chest up to it, then lower to straight arms.',
+    cues: ['Hips stay up; no sagging', 'Pull your chest, not your chin, to the bar', 'Pause for a second at the top'],
+    equipment: ROW_ANCHOR,
+  },
+  {
+    id: 'feet-elevated-row',
+    name: 'Feet-elevated row',
+    branch: 'pull',
+    lane: 1,
+    tier: 2,
+    measure: 'reps',
+    requires: ['inverted-row'],
+    standard: { sets: 3, value: 10 },
+    ranks: ['gold', 3, 10, 18, 25, 35],
+    start: 4,
+    summary: 'An inverted row with your feet up on a chair, so you pull more of your weight.',
+    howTo: 'Set up for an inverted row with your heels on a chair or box so your body is level. Pull your chest to the bar or table edge and lower with control.',
+    cues: ['Body level and rigid', 'Chest to the bar every rep', 'Slow on the way down'],
+    equipment: `${ROW_ANCHOR} Also a chair or box for your feet.`,
+  },
+  {
+    id: 'archer-row',
+    name: 'Archer row',
+    branch: 'pull',
+    lane: 1,
+    tier: 3,
+    measure: 'reps',
+    perSide: true,
+    requires: ['feet-elevated-row'],
+    standard: { sets: 3, value: 6 },
+    ranks: ['platinum', 1, 6, 12, 20],
+    start: 2,
+    summary: 'A wide row that pulls toward one hand while the other arm stays straight. The step toward one-arm rows.',
+    howTo: 'Grip the bar, table edge or rings about twice shoulder width. Pull your chest toward one hand while the other arm stays straight and slides out to the side, then lower and switch sides.',
+    cues: ['The straight arm only helps a little', 'Keep your hips level', 'Log your weaker side'],
+    equipment: 'A long bar or table edge for the wide grip, or rings.',
+  },
+  {
+    id: 'one-arm-row',
+    name: 'One-arm row',
+    branch: 'pull',
+    lane: 4,
+    tier: 5,
+    measure: 'reps',
+    perSide: true,
+    requires: ['archer-row'],
+    standard: { sets: 3, value: 5 },
+    ranks: ['diamond', 1, 5, 10, 15],
+    start: 1,
+    restSec: 120,
+    summary: 'An inverted row on one arm. Builds the strength against twisting that one-arm pulling needs.',
+    howTo: 'Set up for an inverted row and grip with one hand, feet wide for balance. Pull your chest to your hand without letting your body twist, then lower with control.',
+    cues: ['Wider feet make it easier', 'Squeeze your glutes to stop the twist', 'Log your weaker side'],
+    equipment: ROW_ANCHOR,
+  },
+
+  // ---------- Pull-up variations ----------
   {
     id: 'chin-up',
     name: 'Chin-up',
@@ -370,12 +457,19 @@ export const DEFS: SkillDef[] = [
 ];
 
 export const PATCHES: Record<string, SkillPatch> = {
+  // Rows come first: the gentlest pulling, and the base for negatives. Mastering pull-ups also covers them.
+  'negative-pull-up': { addRequires: ['inverted-row'] },
   // Wide pull-up → archer pull-up → typewriter pull-up → one-arm negative → one-arm pull-up, all in lane 0.
   'archer-pull-up': { removeRequires: ['pull-up'], addRequires: ['wide-pull-up'] },
   'one-arm-pull-up-negative': { removeRequires: ['archer-pull-up'], addRequires: ['typewriter-pull-up'], set: { tier: 7 } },
 };
 
 export const DEMO: Record<string, string> = {
+  'incline-row': 'door frame row bodyweight',
+  'inverted-row': 'inverted row australian pull up table',
+  'feet-elevated-row': 'feet elevated inverted row',
+  'archer-row': 'archer inverted row',
+  'one-arm-row': 'one arm inverted row',
   'perfect-form-muscle-up': 'strict muscle up no kip tutorial',
   'shrimp-flip': 'shrimp flip tutorial street workout',
   'giant-swing': 'giant swing bar calisthenics tutorial',

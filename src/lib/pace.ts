@@ -96,7 +96,8 @@ function* playForward(input: PaceInput, goalLevels: Record<string, PushLevel>): 
     const plan = buildPlan({ ...input, date, goalLevels, progress, logs });
     const mastered: string[] = [];
     for (const item of plan.items) {
-      if (item.light) continue;
+      // A step mastered earlier in this loop, as part of a skill that builds on it, is done.
+      if (item.light || status[item.skillId] === 'mastered') continue;
       const skill = getSkill(item.skillId);
       const r = remainingFor(skill);
       if (r.steps > 0) r.steps = Math.max(0, r.steps - (item.fast ? FAST_SPEEDUP : 1));
@@ -113,10 +114,18 @@ function* playForward(input: PaceInput, goalLevels: Record<string, PushLevel>): 
         masteredOn: done ? date : undefined,
       };
       if (!done) continue;
-      status[skill.id] = 'mastered';
-      mastered.push(skill.id);
-      for (const c of childrenOf(skill.id)) {
-        if (status[c.id] === 'locked' && c.requires.every((id) => status[id] === 'mastered')) status[c.id] = 'unlocked';
+      // As in computeProgress, mastering a skill also masters the steps before it that aren't yet, like ones added to
+      // the tree after you started it.
+      const newly = [skill.id, ...[...ancestorsOf(skill.id)].filter((id) => status[id] !== 'mastered')];
+      for (const id of newly) {
+        status[id] = 'mastered';
+        if (id !== skill.id) states[id] = { ...states[id], mastered: true, masteredOn: date, target: getSkill(id).standard.value };
+        mastered.push(id);
+      }
+      for (const id of newly) {
+        for (const c of childrenOf(id)) {
+          if (status[c.id] === 'locked' && c.requires.every((r) => status[r] === 'mastered')) status[c.id] = 'unlocked';
+        }
       }
     }
     yield { plan, mastered };

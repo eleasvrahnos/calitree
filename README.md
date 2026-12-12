@@ -6,13 +6,13 @@ climber: it plans around your climbing days and balances all that pulling with p
 stretching.
 
 Everything is bodyweight. Most skills need nothing or a pull-up bar (and a vertical pole, like a street sign, for the
-human flag), plus household things like a chair, a wall or a towel. Some need dip bars or gymnastics rings; see
-**Equipment** below.
+human flag), plus household things like a chair, a wall, a towel or a sturdy table to row under. Some need dip bars or
+gymnastics rings; see **Equipment** below.
 
 ## Features
 
-- **Skill tree with 101 skills in six branches:** Push, Balance (handstands), Core (including the human flag), Pull
-  (bar), Legs and Mobility.
+- **Skill tree with 244 skills in six branches:** Push, Balance (handstands), Core (including the human flag), Pull
+  (rows and bar work), Legs and Mobility.
   Each skill unlocks when you've mastered what it needs, sometimes from another branch (the tuck front lever needs
   pull-ups *and* the hollow body hold). Tap any skill for a drawing of it, how to do it, form cues, the standard to
   master it, your history, what it needs and what it unlocks. Drag to move around the tree and pinch to zoom (on a
@@ -21,10 +21,10 @@ human flag), plus household things like a chair, a wall or a towel. Some need di
   how-to, form cues, a simple drawing of the key position (with a faint second position for movements, like the bottom
   of a push-up) and a **Watch a demo** link that opens a YouTube search for it. Tap any drill name on the home or
   workout screen to see it. The drawings work offline; the demo link needs a connection.
-- **Flexibility:** the Mobility branch has 24 stretches in progressions toward **touching your toes**, the
+- **Flexibility:** the Mobility branch has 29 stretches in progressions toward **touching your toes**, the
   **front split**, **middle split**, pancake and bridge, plus hip rotation (pigeon, 90/90), hip flexors, shoulders,
-  forearms, wrists and ankles. Every training and climbing session includes at least one stretch from the tree and ends
-  with a **cool-down**.
+  chest, upper back, the side of the body, forearms, wrists and ankles. Every training and climbing session includes at
+  least one stretch from the tree and ends with a **cool-down**.
 - **Mastery standards:** every skill has one, like 3 × 15 push-ups or 3 × 15 s tuck front lever. Meet it in **two
   sessions in a row** and the skill is mastered, which unlocks what comes after it. Some skills, mostly stretches, also
   have a position to reach, like fingertips on your toes with straight knees. Their workout card has a **Reached the
@@ -121,12 +121,19 @@ you never have the gear for are dimmed. For one day with different equipment, ta
 - **Recovery:** pushing, pulling, core and legs each get a day off after a hard session. Handstand balance work and
   stretching can be done every day. Easy maintenance sets don't count.
 
+### Shoulder care
+
+Three drills after every training and climbing session, about 4 minutes. Two come from five shoulder drills (prone
+Y-T-W raises, side-lying external rotation, scapular push-ups, wall slides and prone swimmers) that take turns day by
+day, so all five come up even if you train on the same weekday every week. The third is a forearm stretch after
+climbing or pulling, or wrist push-ups after handstand and planche work (taking turns when the session has both).
+
 ### The cool-down
 
 3–4 relaxed stretches of 30 s (per side) at the end of every training and climbing session, about 3–5 minutes. They're
 picked for what you just did: forearms, lats and chest after climbing or pulling, chest and wrists after pushing, hip
 flexors, hamstrings and ankles after legs, plus hip rotation for climbers. Areas on the way to a flexibility goal come
-first. Each area uses the hardest stretch you've unlocked in the tree (or a simple one like the doorway chest stretch),
+first. Each area uses the hardest stretch you've unlocked in the tree (or a simple one like child's pose),
 never one you already did in the session. Cool-down stretches aren't logged; the stretches in the main session are, and
 those are the ones that progress and unlock new stretches.
 

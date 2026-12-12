@@ -4,7 +4,9 @@ import { AWAITING_DRAWINGS, type Body, FIGURES, solve } from './figures';
 import { SKILLS, findSkill } from './skills';
 import * as core from './skills-core';
 import * as handstand from './skills-handstand';
+import * as legs from './skills-legs';
 import * as levers from './skills-levers';
+import * as mobility from './skills-mobility';
 import * as planche from './skills-planche';
 import * as pull from './skills-pull';
 
@@ -39,7 +41,7 @@ describe('figures', () => {
 
 describe('skill section files', () => {
   it('only patches and demos skills that exist', () => {
-    for (const section of [handstand, planche, core, pull, levers]) {
+    for (const section of [handstand, planche, core, pull, levers, legs, mobility]) {
       for (const id of [...Object.keys(section.PATCHES), ...Object.keys(section.DEMO)]) expect(findSkill(id), id).toBeDefined();
     }
   });

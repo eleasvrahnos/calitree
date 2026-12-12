@@ -478,12 +478,33 @@ function warmupFor(items: PlanItem[]): Drill[] {
   return drills;
 }
 
-/** Shoulder care that balances climbing. */
-const PREHAB: Drill[] = [
+/**
+ * Shoulder drills that take turns at the end of sessions, two at a time. There's an odd number of them, so even a
+ * schedule that trains every other day goes through them all.
+ */
+const SHOULDER_CARE: Drill[] = [
   drill('ytw', '2 × 8 of each letter'),
+  drill('external-rotation', '2 × 12 per arm'),
   drill('scap-push-up', '2 × 12'),
-  drill('forearm-extensor-stretch', '30 s per arm'),
+  drill('wall-slide', '2 × 10'),
+  drill('prone-swimmer', '2 × 8'),
 ];
+const FOREARM_CARE = drill('forearm-extensor-stretch', '30 s per arm');
+const WRIST_CARE = drill('wrist-push-up', '2 × 10');
+
+/**
+ * Shoulder care that balances climbing and pressing: two shoulder drills that change from day to day, then a forearm
+ * stretch after climbing or pulling, or wrist strengthening after hand balancing and planche work (taking turns when the
+ * session has both).
+ */
+function shoulderCare(chosen: Candidate[], date: string, climbed: boolean): Drill[] {
+  const day = Math.abs(daysBetween('2024-01-07', date));
+  const first = day % SHOULDER_CARE.length;
+  const has = (s: Stress) => chosen.some((c) => c.skill.stress.includes(s));
+  const forearms = climbed || has('pull') || has('grip');
+  const hands = climbed || !has('wrist') ? FOREARM_CARE : forearms && day % 2 ? FOREARM_CARE : WRIST_CARE;
+  return [SHOULDER_CARE[first], SHOULDER_CARE[(first + 1) % SHOULDER_CARE.length], hands];
+}
 
 type Area = 'forearms' | 'wrists' | 'chest' | 'lats' | 'hipFlexors' | 'hamstrings' | 'hips' | 'adductors' | 'calves' | 'abs';
 
@@ -491,7 +512,7 @@ type Area = 'forearms' | 'wrists' | 'chest' | 'lats' | 'hipFlexors' | 'hamstring
 const COOLDOWN: Record<Area, { skills: string[]; fallback?: Drill }> = {
   forearms: { skills: ['forearm-stretch'] },
   wrists: { skills: ['wrist-stretch', 'forearm-stretch'] },
-  chest: { skills: [], fallback: drill('doorway-chest-stretch', '30 s per side') },
+  chest: { skills: ['chest-stretch'] },
   lats: { skills: ['puppy-stretch'], fallback: drill('childs-pose', '30 s') },
   hipFlexors: { skills: ['couch-stretch', 'hip-flexor-stretch'] },
   hamstrings: { skills: ['seated-pike', 'half-split', 'pike-fold', 'toe-touch'] },
@@ -610,7 +631,9 @@ function climbDayPlan(ctx: Context): Plan {
   if (input.barOnClimbDays) {
     // Only the rest-day rule applies here; the user chose to do bar work on climbing days.
     const blocked = new Set(RECOVERING.filter((s) => stressesOn(input.logs, addDays(input.date, -1)).has(s)));
-    const bar = rankBranch('pull', ctx, blocked).find((s) => s.measure === 'hold') ?? rankBranch('pull', ctx, blocked)[0];
+    // Rows don't need a bar, so they're left for training days.
+    const onBar = rankBranch('pull', ctx, blocked).filter((s) => s.gear.length);
+    const bar = onBar.find((s) => s.measure === 'hold') ?? onBar[0];
     if (bar) {
       add(candidate(bar, ctx), true);
       notes[0] = 'Do this after you climb: one bar skill while you’re warm, pushing to balance the pulling, then stretching.';
@@ -620,7 +643,7 @@ function climbDayPlan(ctx: Context): Plan {
   const press = rankBranch('balance', ctx).find((s) => s.stress.includes('push'));
   if (press) add(candidate(press, ctx));
   for (const m of mobilityCandidates(ctx).slice(0, 2)) add(m, chosen.every((c) => c.role !== 'mobility'));
-  return finish(ctx, { title: 'After climbing', notes }, chosen, { finisher: PREHAB, cooldown });
+  return finish(ctx, { title: 'After climbing', notes }, chosen, { finisher: shoulderCare(chosen, input.date, true), cooldown });
 }
 
 function restDayPlan(ctx: Context): Plan {
@@ -716,7 +739,7 @@ function trainDayPlan(ctx: Context): Plan {
   return finish(ctx, { title: 'Training day', notes }, chosen, {
     warmup: warmupFor(toItems(chosen, ctx)),
     warmupSeconds: WARMUP_SECONDS,
-    finisher: PREHAB,
+    finisher: shoulderCare(chosen, input.date, false),
     cooldown: { climbed: false, max: 4 },
   });
 }

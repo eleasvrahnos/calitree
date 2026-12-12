@@ -228,6 +228,19 @@ const ONE_ARM_HS: Body = {
 const PLANCHE_ABOVE: Body = { sh: [53, 30], sh2: [67, 30], hip: [55, 52], hip2: [65, 52], foot: [57, 86], foot2: [63, 86], hand: { to: [55, 44] }, hand2: { to: [65, 44] } };
 const ARCHER_PLANCHE: Body = { sh: [48, 30], sh2: [62, 30], hip: [50, 52], hip2: [60, 52], foot: [52, 86], foot2: [58, 86], hand: [44, 46], hand2: { to: [76, 46] } };
 
+/** A straight body from the feet at `foot`, tilted `deg` degrees up from level with the head to the left, like in a row. */
+function lean(foot: P, deg: number): Pick<Body, 'foot' | 'hip' | 'sh'> {
+  const up = dirOf(180 + deg);
+  const hip = add(foot, up, LEN.th + LEN.sh);
+  return { foot, hip, sh: add(hip, up, 22) };
+}
+
+/** The bar over the chest at the top of an inverted row, arms straight from the bar at the bottom. */
+const ROW_BAR: P = [57.3, 64.8];
+const ROW_TOP: Body = { ...lean([100, F], 30), hand: ROW_BAR };
+const ROW_BOTTOM: Body = { ...lean([100, F], 7), hand: ROW_BAR };
+const RAISED: Body = { ...shift(STAND, 0, -5), toe: 70 };
+
 /** A handstand seen from the front with the shoulders at height `y`, moved `dx` sideways. */
 function frontHandstand(y: number, hand: Limb, hand2: Limb, dx = 0): Body {
   return {
@@ -322,6 +335,16 @@ export const FIGURES: Record<string, FigureSpec> = {
   'clap-push-up': { body: { hand: [84, 84], sh: [81.7, 64], hip: [63.1, 75.8], foot: [34.4, F] }, ghosts: [PUSH_BOTTOM] },
   'behind-back-clap-push-up': { body: { hand: [68, 70], sh: [84, 64], hip: [64.5, 74.2], foot: [34.4, 90] }, ghosts: [PUSH_BOTTOM] },
   dip: { body: DIP_TOP, ghosts: [DIP_BOTTOM], line: DIP_BARS, floor: false },
+  'support-hold': { body: DIP_TOP, line: DIP_BARS, floor: false },
+  'negative-dip': { body: DIP_BOTTOM, ghosts: [DIP_TOP], line: DIP_BARS, floor: false },
+  'rings-support-hold': {
+    body: frontHang(24, [47, 48], [73, 48]),
+    rings: [
+      [47, 48, 45],
+      [73, 48, 75],
+    ],
+    floor: false,
+  },
   'rings-dip': { body: DIP_TOP, ghosts: [DIP_BOTTOM], rings: [[60, 50]], floor: false },
   'bulgarian-dip': {
     body: frontHang(40, [36, 50], [84, 50]),
@@ -406,6 +429,10 @@ export const FIGURES: Record<string, FigureSpec> = {
   'wall-toe-pulls': { body: { ...WALL_HS, hip: [62, 46], foot: [62, 12] }, ghosts: [WALL_HS], wall: 69 },
   'freestanding-handstand': { body: HANDSTAND },
   handstand: { body: HANDSTAND },
+  'handstand-walk': {
+    body: { hand: [54, F], hand2: [67, F], sh: [61, 70], hip: [57, 48], foot: [52, 14], toe: 'point', front: -1 },
+    ghosts: [shift(HANDSTAND, -10)],
+  },
   'straddle-press': {
     body: { hand: [66, F], sh: [70, 68.3], hip: [60, 48], foot: { a: [-15, -15] }, toe: 'point', front: -1 },
     ghosts: [shift(HANDSTAND, 6)],
@@ -596,6 +623,29 @@ export const FIGURES: Record<string, FigureSpec> = {
   },
 
   // ---------- Pull ----------
+  'incline-row': { body: { ...lean([84, F], 66), hand: [65.9, 46.2] }, ghosts: [{ ...lean([84, F], 42), hand: [65.9, 46.2] }], bar: [65.9, 46.2] },
+  'inverted-row': { body: ROW_TOP, ghosts: [ROW_BOTTOM], bar: ROW_BAR },
+  'feet-elevated-row': {
+    body: { ...lean([100, 68], 18), hand: [52.4, 49.4] },
+    ghosts: [{ ...lean([100, 68], -6), hand: [52.4, 49.4] }],
+    bar: [52.4, 49.4],
+    boxes: [[90, 70, 22]],
+  },
+  'archer-row': {
+    body: turn({ sh: [53, 30], sh2: [67, 30], hip: [55, 52], hip2: [65, 52], foot: [54, 86], foot2: [66, 86], hand: [44, 30], hand2: { a: [0, 0] }, elbow: -1 }),
+    line: [
+      [80, 16],
+      [80, 92],
+    ],
+    floor: false,
+  },
+  'one-arm-row': { body: { ...ROW_TOP, hand2: { a: [45, 15] } }, ghosts: [{ ...ROW_BOTTOM, hand2: { a: [20, 5] } }], bar: ROW_BAR },
+  'tuck-front-lever-row': {
+    body: { ...FL, foot: { a: [-40, 165] } },
+    ghosts: [{ hand: [80, 14], sh: [88, 25], hip: [66, 25], foot: { a: [-40, 165] }, toe: 'point', elbow: -1, front: -1 }],
+    bar: [80, 14],
+    floor: false,
+  },
   'dead-hang': { body: HANG, bar: [60, 14], floor: false },
   'scap-pull': { body: shift({ ...HANG, hand: [60, 17] }, 0, -3), ghosts: [HANG], bar: [60, 14], floor: false },
   'negative-pull-up': { body: PULL_TOP, ghosts: [shift(HANG, 2)], bar: [62, 14], floor: false },
@@ -825,6 +875,37 @@ export const FIGURES: Record<string, FigureSpec> = {
   'single-leg-rdl': { body: { foot: [60, F], hip: [58, 62], sh: [80, 60], hand: { a: [90, 90] }, foot2: { a: [180, 180] } } },
   'nordic-curl-negative': nordic(),
   'nordic-curl': nordic(),
+  'box-pistol-squat': { body: { hip: [50, 76], sh: [59, 55.5], hand: { a: [-5, -5] }, foot: [60, F], foot2: { a: [-3, -3] } }, boxes: [[38, 79, 16]] },
+  'dragon-pistol-squat': { body: { ...PISTOL, foot2: { a: [176, 176] }, toe2: 'point' } },
+  'wall-sit': { body: { sh: [44, 55], hip: [44, 77], foot: [61, F], hand: { a: [0, 0] } }, wall: 39 },
+  'reverse-nordic': {
+    body: { hip: [53.1, 79], sh: [39, 62.2], foot: { a: [50, 0] }, toe: 'point', hand: { a: [20, 20] } },
+    ghosts: [{ hip: [64, 75], sh: [64, 53], foot: { a: [90, 0] }, toe: 'point', hand: { a: [60, 60] } }],
+  },
+  'assisted-sissy-squat': {
+    body: { hip: [61.5, 67.3], sh: [50.5, 48.2], foot: [58, 90], knee: 1, toe: 'point', hand: [73, 50] },
+    ghosts: [{ ...RAISED, hand: [73, 50] }],
+    wall: 76,
+  },
+  'sissy-squat': { body: { hip: [60.1, 73.9], sh: [44.7, 58.3], foot: [56, 89], knee: 1, toe: 'point', hand: { a: [0, 0] } }, ghosts: [RAISED] },
+  'short-copenhagen-plank': {
+    body: { hand: [93, F], hand2: { a: [-90, -90] }, sh: [77.6, 79.4], hip: [56.4, 73.5], foot: { a: [195.4, 100] }, foot2: { a: [150, 170] }, toe2: 'point' },
+    boxes: [[28, 70, 16]],
+  },
+  'copenhagen-plank': {
+    body: { hand: [93, F], hand2: { a: [-90, -90] }, sh: [77, 79.8], hip: [55.4, 75.6], foot: [22, 69], foot2: { a: [145, 160] }, toe2: 'point' },
+    boxes: [[10, 70, 16]],
+  },
+  'calf-raise': { body: { ...RAISED, hand2: [79, 46] }, ghosts: [STAND], wall: 82 },
+  'single-leg-calf-raise': { body: { ...RAISED, hand2: [79, 46], foot2: { a: [100, 160] } }, ghosts: [{ ...STAND, foot2: { a: [100, 160] } }], wall: 82 },
+  'jump-squat': {
+    body: { ...shift(STAND, 0, -10), hand: { a: [-110, -110] }, hand2: { a: [-100, -100] }, toe: 60 },
+    ghosts: [SQUAT_BOTTOM],
+  },
+  'tuck-jump': {
+    body: { sh: [60, 26], hip: [60, 48], foot: { a: [-50, 95] }, toe: 'point', hand: [71, 36], hand2: [72, 37] },
+    ghosts: [{ ...STAND, hand: { a: [-110, -110] }, hand2: { a: [-100, -100] } }],
+  },
 
   // ---------- Mobility ----------
   'deep-squat-hold': { body: DEEP_SQUAT },
@@ -937,6 +1018,31 @@ export const FIGURES: Record<string, FigureSpec> = {
   'forearm-stretch': { body: ARM_FORWARD },
   'wrist-stretch': { body: { hip: [45, 76], sh: [66, 71], hand: [72, F], hand2: [70, F], foot: { a: [95, 180] } } },
   'ankle-stretch': { body: { hip: [60, 66], sh: [62, 44], foot: [76, F], foot2: [40, F], hand: [85, 42], hand2: [85, 46] }, wall: 86 },
+  'chest-stretch': { body: { hip: [62, 61], sh: [62, 39], foot: [70, F], foot2: [54, F], hand: { a: [180, -90] }, hand2: [60, 64] }, wall: 47 },
+  'thread-the-needle': { body: { hip: [48, 75], sh: [66, 89], foot: { a: [90, 180] }, hand: { a: [180, 180] }, hand2: [80, F], elbow2: -1, head: [74, 89] } },
+  'crab-reach': {
+    body: { sh: [40, 74], hip: [62, 66], foot: [80, F], foot2: [78, F], hand: { a: [-140, -140] }, hand2: [26, F], arch: -3 },
+    ghosts: [{ sh: [40, 77], hip: [62, 77], foot: { a: [0, 90] }, hand: [20.3, F] }],
+  },
+  'side-bend': {
+    body: {
+      sh: [63.9, 53.5],
+      sh2: [76.1, 60.5],
+      hip: [55, 76],
+      hip2: [63, 76],
+      foot: { to: [56, F], joint: [55, 93] },
+      foot2: { a: [30, 30] },
+      hand: { a: [-60, -10] },
+      hand2: [84, 80],
+      elbow: 1,
+      elbow2: -1,
+      toe2: -90,
+    },
+  },
+  'stand-to-stand-bridge': {
+    body: { foot: [66, F], foot2: [64, F], hip: [68, 62], sh: [54, 44], hand: { a: [-150, -150] }, arch: -4 },
+    ghosts: [shift(BRIDGE, -10), { ...STAND, foot: [66, F], foot2: [64, F], hip: [65, 60], sh: [64, 38] }],
+  },
 
   // ---------- Drills ----------
   jog: { body: { ...FRONT, hand: { a: [-120, -120] }, hand2: { a: [-60, -60] }, foot: [48, F], foot2: [72, F] }, ghosts: [FRONT] },
@@ -956,6 +1062,20 @@ export const FIGURES: Record<string, FigureSpec> = {
     floor: false,
   },
   'forearm-extensor-stretch': { body: ARM_FORWARD },
+  'external-rotation': {
+    body: { sh: [82, 80], hip: [60, 82], foot: { a: [180, 180] }, toe: 'point', hand: { a: [178, -90] }, hand2: { a: [20, 160] } },
+    ghosts: [{ sh: [82, 80], hip: [60, 82], foot: { a: [180, 180] }, toe: 'point', hand: { a: [178, 90] }, hand2: { a: [20, 160] } }],
+  },
+  'wall-slide': {
+    body: { ...FRONT, hand: { a: [-115, -100] }, hand2: { a: [-65, -80] } },
+    ghosts: [{ ...FRONT, hand: { a: [180, -90] }, hand2: { a: [0, -90] } }],
+  },
+  'prone-swimmer': {
+    body: turn({ sh: [54, 40], sh2: [66, 40], hip: [56, 62], hip2: [64, 62], foot: [55, 96], foot2: [65, 96], hand: { a: [-105, -105] }, hand2: { a: [-75, -75] } }),
+    ghosts: [turn({ sh: [54, 40], sh2: [66, 40], hip: [56, 62], hip2: [64, 62], foot: [55, 96], foot2: [65, 96], hand: { a: [105, 30] }, hand2: { a: [75, 150] } })],
+    floor: false,
+  },
+  'wrist-push-up': { body: { ...QUAD, hip: [51, 74], sh: [73, 71], hand: [68, F], hand2: [69, F] }, ghosts: [QUAD] },
   'doorway-chest-stretch': { body: { hip: [62, 61], sh: [62, 39], foot: [70, F], foot2: [54, F], hand: { a: [180, -90] }, hand2: [60, 64] }, wall: 47 },
   'childs-pose': { body: { hip: [49.5, 85], sh: [71, 89.6], foot: { a: [22, 180] }, hand: { a: [2, 2] }, head: [78, 89] } },
   butterfly: {

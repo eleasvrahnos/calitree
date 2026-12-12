@@ -38,6 +38,24 @@ export const DEFS: SkillDef[] = [
     cues: ['Elbows forward, not flared', 'Ribs in, body straight', 'Push the floor away at the top'],
   },
 
+  // ---------- Moving in a handstand ----------
+  {
+    id: 'handstand-walk',
+    name: 'Handstand walk',
+    branch: 'balance',
+    lane: 3,
+    tier: 5,
+    measure: 'hold',
+    requires: ['freestanding-handstand'],
+    standard: { sets: 3, value: 10 },
+    ranks: ['diamond', 3, 10, 30, 60],
+    start: 3,
+    step: 2,
+    summary: 'Walk on your hands in control. Time each walk from the kick-up until you come down.',
+    howTo: 'Kick up to a handstand, let your body tip forward a little and take small steps with your hands to catch it, keeping your body straight. Keep walking as long as you stay in control, and practise the cartwheel bail.',
+    cues: ['Small, quick steps', 'Let the lean lead and the hands follow', 'Look at the floor just ahead of your hands'],
+  },
+
   // ---------- Freestanding handstand push-ups ----------
   {
     id: 'bent-arm-handstand',
@@ -362,6 +380,7 @@ export const PATCHES: Record<string, SkillPatch> = {
 };
 
 export const DEMO: Record<string, string> = {
+  'handstand-walk': 'how to handstand walk tutorial',
   'bent-arm-handstand': 'bent arm handstand hold tutorial',
   'lean-hspu': 'lean handstand push up 90 degree progression',
   'ninety-degree-push-up': '90 degree handstand push up tutorial',

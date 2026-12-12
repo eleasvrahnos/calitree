@@ -84,17 +84,26 @@ describe('computeProgress', () => {
     expect(summary.mastered.map((s) => s.id)).toEqual(['push-up']);
     expect(summary.unlocked.map((s) => s.id)).toEqual(expect.arrayContaining(['diamond-push-up', 'planche-lean', 'pike-push-up']));
   });
+
+  it('keeps a skill you’ve already done open when steps are added before it', () => {
+    // Dips logged, or a best set given in Find my level, before the support hold and negative dip were added in front.
+    const manual = markMastered({}, 'push-up', '2026-01-01');
+    const p = computeProgress([log('2026-01-02', ex('dip', [8, 8, 8], 8))], manual);
+    expect(p.status['negative-dip']).toBe('locked');
+    expect(p.status.dip).toBe('unlocked');
+    expect(computeProgress([], manual, { dip: { value: 8, date: '2026-01-02', at: 0 } }).status.dip).toBe('unlocked');
+  });
 });
 
 describe('manual mastery', () => {
   it('marks everything a skill builds on, and unmarking removes what builds on it', () => {
     const manual = markMastered({}, 'pull-up', '2026-01-01');
-    expect(Object.keys(manual).sort()).toEqual(['dead-hang', 'negative-pull-up', 'pull-up', 'scap-pull']);
+    expect(Object.keys(manual).sort()).toEqual(['dead-hang', 'incline-row', 'inverted-row', 'negative-pull-up', 'pull-up', 'scap-pull']);
     const p = computeProgress([], manual);
     expect(p.status['chest-to-bar-pull-up']).toBe('unlocked');
     expect(p.status['tuck-front-lever']).toBe('locked'); // also needs the hollow hold
 
-    expect(Object.keys(unmarkMastered(manual, 'scap-pull'))).toEqual(['dead-hang']);
+    expect(Object.keys(unmarkMastered(manual, 'scap-pull')).sort()).toEqual(['dead-hang', 'incline-row', 'inverted-row']);
   });
 
   it('counts the steps before a mastered skill as mastered, even ones added to the tree later', () => {

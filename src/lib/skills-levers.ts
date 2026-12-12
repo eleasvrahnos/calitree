@@ -43,6 +43,23 @@ export const DEFS: SkillDef[] = [
     howTo: 'Pull to the top of a pull-up. Lean back and push the bar away until your arms are straight and your body is level in a front lever, then pull back to the top the same way. Tuck your knees while you learn.',
     cues: ['Arms straighten as your body tilts back', 'Hips in line, no piking', 'Control it both ways, no swinging'],
   },
+  {
+    id: 'tuck-front-lever-row',
+    name: 'Tuck front lever row',
+    branch: 'pull',
+    lane: 3,
+    tier: 5,
+    measure: 'reps',
+    gear: ['bar'],
+    requires: ['tuck-front-lever', 'feet-elevated-row'],
+    standard: { sets: 3, value: 6 },
+    ranks: ['diamond', 1, 5, 10, 15],
+    start: 2,
+    restSec: 120,
+    summary: 'Rows in a tuck front lever: pull the bar to your body while you stay level. Builds the pulling strength for the full lever.',
+    howTo: 'Hold a tuck front lever with straight arms. Keeping your back level and your knees tucked, pull the bar toward your stomach, then lower back to straight arms with control.',
+    cues: ['Back stays level the whole rep', 'Pull the bar to your hips, not your chest', 'Slow on the way down'],
+  },
 
   // ---------- After the front lever ----------
   {
@@ -380,6 +397,7 @@ export const PATCHES: Record<string, SkillPatch> = {
 };
 
 export const DEMO: Record<string, string> = {
+  'tuck-front-lever-row': 'tuck front lever rows',
   'ice-cream-maker': 'ice cream maker front lever exercise',
   'german-hang': 'german hang shoulder extension tutorial',
   'front-lever-raise': 'front lever raises from inverted hang',
