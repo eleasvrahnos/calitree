@@ -3,7 +3,7 @@ import { addDays, daysBetween } from './dates';
 import type { DayType, WorkoutLog } from './progress';
 import { computeProgress, markMastered } from './progress';
 import { type PaceInput, estimate, goalPace } from './pace';
-import { ADVANCED_MINUTES, PRE_CLIMB_PULLS, RECOVERING, RETEST_DAYS, type RoutineInput, buildPlan, canGoAdvanced, gearOn, sessionMinutes } from './routine';
+import { ADVANCED_MINUTES, PRE_CLIMB_PULLS, RECOVERING, RETEST_DAYS, type RoutineInput, buildPlan, canGoAdvanced, dayTypeShown, gearOn, sessionMinutes } from './routine';
 import { type Gear, ancestorsOf, findSkill, getSkill } from './skills';
 import { findDrill } from './drills';
 import { startWorkout, toLog } from './workout';
@@ -163,6 +163,16 @@ describe('buildPlan', () => {
 
     expect(plan(WED, { dayChanges }).title).toBe('After climbing');
     expect(plan('2026-03-11', { dayChanges }).day).toBe('train'); // the next Wednesday is back to normal
+  });
+
+  it('shows past days as their change, then as their logged workout, then as the usual week', () => {
+    const week = { schedule: SCHEDULE };
+    const log = (day: DayType, testOnly?: boolean): WorkoutLog => ({ id: day, date: SUN, startedAt: 0, finishedAt: 0, day, exercises: [], ...(testOnly ? { testOnly } : {}) });
+    // Sunday is usually a rest day; climbing was logged after the change behind it was dropped.
+    expect(dayTypeShown(week, [log('climb')], SUN)).toBe('climb');
+    expect(dayTypeShown({ ...week, dayChanges: { [SUN]: 'train' } }, [log('climb')], SUN)).toBe('train');
+    expect(dayTypeShown(week, [log('climb', true)], SUN)).toBe('rest');
+    expect(dayTypeShown(week, [], SUN)).toBe('rest');
   });
 
   it('keeps rest days to mobility and handstand practice', () => {

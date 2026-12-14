@@ -3,7 +3,7 @@ import { WEEKDAYS, WEEKDAYS_SHORT, addDays, dateKey, daysBetween, formatDate, fo
 import { CANT_ESTIMATE, type Estimates, type GoalPace, describePace, planAhead } from '../lib/pace';
 import { type DayType, type Progress, type WorkoutLog, goalProgress, isWorkout, sortLogs } from '../lib/progress';
 import { branchRanks, formatValue, rankValue } from '../lib/ranks';
-import { ADVANCED_MINUTES, type Drill, type Plan, PRE_CLIMB_PULLS, type Week, buildPlan, canGoAdvanced, dayTypeOn, gearOn, isPreClimb } from '../lib/routine';
+import { ADVANCED_MINUTES, type Drill, type Plan, PRE_CLIMB_PULLS, type Week, buildPlan, canGoAdvanced, dayTypeOn, dayTypeShown, gearOn } from '../lib/routine';
 import { type Settings, type UserData, changeDay, changeDayGear, peersFor, updateSettings } from '../lib/storage';
 import { BRANCHES, GEAR, type Gear, ancestorsOf, findSkill, formatSets, getBranch, getSkill, unit } from '../lib/skills';
 import type { ActiveWorkout } from '../lib/workout';
@@ -169,7 +169,7 @@ function DayEditor({ date, today, input, usualType, onDone }: DayEditorProps) {
       <p className="small">This date only. Usually {usualType}.</p>
       <div className="segmented" role="group" aria-label={`${day}: day type`}>
         {DAY_TYPES.map((t) => (
-          <button key={t.value} className={type === t.value ? 'active' : ''} onClick={() => changeDay(date, t.value, today)}>
+          <button key={t.value} className={type === t.value ? 'active' : ''} onClick={() => changeDay(date, t.value)}>
             <Icon name={t.icon} size={16} /> {t.label}
           </button>
         ))}
@@ -405,19 +405,21 @@ export default function Today({ data, progress, settings, estimates, paces, acti
         </div>
         <div className="week-strip">
           {week.map((d) => {
-            const type = dayTypeOn(input, d);
+            const type = dayTypeShown(input, data.logs, d);
+            const usual = settings.schedule[weekday(d)];
             const icon = DAY_TYPES.find((t) => t.value === type)!.icon;
             const past = d < date;
-            const changed = settings.dayChanges[d] !== undefined || settings.gearChanges[d] !== undefined;
+            const changed = type !== usual || settings.gearChanges[d] !== undefined;
             const className = `week-day${d === date ? ' today' : ''}${past ? ' past' : ''}${changed ? ' changed' : ''}${d === selected ? ' selected' : ''}`;
-            const title = `${WEEKDAYS[weekday(d)]}: ${type}${settings.dayChanges[d] ? ` (usually ${settings.schedule[weekday(d)]})` : ''}${settings.gearChanges[d] ? ', equipment changed' : ''}`;
+            const title = `${WEEKDAYS[weekday(d)]}: ${type}${type !== usual ? ` (usually ${usual})` : ''}${settings.gearChanges[d] ? ', equipment changed' : ''}`;
+            const preClimb = type === 'train' && dayTypeShown(input, data.logs, addDays(d, 1)) === 'climb';
             const content = (
               <>
                 <span className="small">{WEEKDAYS_SHORT[weekday(d)]}</span>
                 <span className={`week-icon type-${type}`}>
                   <Icon name={logged.has(d) ? 'check' : icon} size={16} />
                 </span>
-                <span className="tiny muted">{type === 'train' && isPreClimb(input, d) ? `${PRE_CLIMB_PULLS} pull` : type}</span>
+                <span className="tiny muted">{preClimb ? `${PRE_CLIMB_PULLS} pull` : type}</span>
               </>
             );
             return d > lastDay ? (

@@ -105,10 +105,11 @@ export function peersFor(settings: Settings, today = dateKey()): Peers | undefin
   return settings.rankPeers ? peersOf(settings.profile, Number(today.slice(0, 4))) : undefined;
 }
 
-/** Sets the day type for one date only. Picking the usual type removes the change; changes before `today` are dropped. */
-export function changeDay(date: string, type: DayType, today: string) {
+/** Sets the day type for one date only. Picking the usual type removes the change. Past changes are kept, so the week still shows what those days were. */
+export function changeDay(date: string, type: DayType) {
   const { schedule, dayChanges } = settingsStore.get();
-  const next = Object.fromEntries(Object.entries(dayChanges).filter(([d]) => d >= today && d !== date));
+  const next = { ...dayChanges };
+  delete next[date];
   if (type !== schedule[weekday(date)]) next[date] = type;
   updateSettings({ dayChanges: next });
 }

@@ -1,6 +1,6 @@
 import { addDays, daysBetween, weekday } from './dates';
 import { findDrill } from './drills';
-import type { DayType, Progress, WorkoutLog } from './progress';
+import { type DayType, type Progress, type WorkoutLog, isWorkout } from './progress';
 import type { Peers } from './profile';
 import { RANKS, type Rung, formatValue, nextRung, rankValue, rungs } from './ranks';
 import { BRANCHES, type BranchId, GEAR, type Gear, type Skill, type Stress, SKILLS, ancestorsOf, findSkill, getBranch, getSkill, hasGear } from './skills';
@@ -133,6 +133,14 @@ export function sessionMinutes(week: Week, date: string): number {
 
 export function dayTypeOn(week: Week, date: string): DayType {
   return week.dayChanges?.[date] ?? week.schedule[weekday(date)] ?? 'train';
+}
+
+/**
+ * The day type to show for a date, past ones included: its one-off change, otherwise what its workout was logged as,
+ * otherwise the usual week. Workouts keep the day they were done on even if the change behind them is gone.
+ */
+export function dayTypeShown(week: Week, logs: WorkoutLog[], date: string): DayType {
+  return week.dayChanges?.[date] ?? logs.find((l) => l.date === date && isWorkout(l))?.day ?? dayTypeOn(week, date);
 }
 
 /**
