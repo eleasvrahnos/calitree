@@ -197,6 +197,17 @@ describe('buildPlan', () => {
     expect(p.cooldown.map((d) => d.skillId)).toContain('forearm-stretch');
   });
 
+  it('leaves areas the session already stretches out of the cool-down, for areas it worked instead', () => {
+    // With the kneeling hip flexor stretch mastered, the session works on the couch stretch for the front split.
+    const progress = computeProgress([], markMastered(manual, 'hip-flexor-stretch', '2026-01-01'));
+    for (const d of [MON, TUE]) {
+      const p = plan(d, { goals: ['front-split'], progress });
+      expect(p.items.map((i) => i.skillId), d).toContain('couch-stretch');
+      expect(p.cooldown.map((c) => c.skillId), d).not.toContain('hip-flexor-stretch');
+      expect(p.cooldown, d).toHaveLength(4);
+    }
+  });
+
   it('explains every warm-up, shoulder-care and cool-down drill it plans', () => {
     const plans = [MON, TUE, FRI, SAT, SUN].flatMap((d) => [plan(d), plan(d, { climbDaySession: false })]);
     const drills = plans.flatMap((p) => [...p.warmup, ...p.finisher, ...p.cooldown]);
@@ -207,11 +218,22 @@ describe('buildPlan', () => {
   it('changes shoulder care from day to day, and fits the forearm or wrist drill to the session', () => {
     const care = (p: ReturnType<typeof plan>) => p.finisher.map((d) => d.drillId);
     expect(care(plan(FRI)).slice(0, 2)).not.toEqual(care(plan(SAT)).slice(0, 2));
-    // Even a session on the same weekday every week goes through all the shoulder drills.
-    const weekly = new Set(Array.from({ length: 5 }, (_, i) => care(plan(addDays(FRI, 7 * i))).slice(0, 2)).flat());
-    expect(weekly.size).toBe(5);
+    // Even a session on the same weekday every week goes through all the shoulder drills, counting ones in the warm-up.
+    const shoulder = ['ytw', 'external-rotation', 'scap-push-up', 'wall-slide', 'prone-swimmer'];
+    const fridays = Array.from({ length: 5 }, (_, i) => plan(addDays(FRI, 7 * i)));
+    const weekly = new Set(fridays.flatMap((p) => [...p.warmup.map((d) => d.drillId), ...care(p).slice(0, 2)]));
+    expect(shoulder.filter((id) => !weekly.has(id))).toEqual([]);
     expect(care(plan(TUE)).at(-1)).toBe('forearm-extensor-stretch'); // after climbing
     expect(care(plan(MON)).at(-1)).toBe('wrist-push-up'); // hand balancing, and no pulling in this session
+  });
+
+  it('doesn’t repeat a warm-up drill in shoulder care', () => {
+    for (let i = 0; i < 14; i++) {
+      const p = plan(addDays(MON, i));
+      const warmup = new Set(p.warmup.map((d) => d.drillId));
+      expect(p.finisher.filter((d) => warmup.has(d.drillId)).map((d) => d.drillId), p.date).toEqual([]);
+      if (p.finisher.length) expect(p.finisher, p.date).toHaveLength(3);
+    }
   });
 
   it('works toward a flexibility goal in the session and the cool-down', () => {

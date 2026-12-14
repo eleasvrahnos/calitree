@@ -496,15 +496,16 @@ const WRIST_CARE = drill('wrist-push-up', '2 × 10');
 /**
  * Shoulder care that balances climbing and pressing: two shoulder drills that change from day to day, then a forearm
  * stretch after climbing or pulling, or wrist strengthening after hand balancing and planche work (taking turns when the
- * session has both).
+ * session has both). Drills the warm-up already had are skipped for the next ones in turn.
  */
-function shoulderCare(chosen: Candidate[], date: string, climbed: boolean): Drill[] {
+function shoulderCare(chosen: Candidate[], date: string, climbed: boolean, warmup: Drill[] = []): Drill[] {
   const day = Math.abs(daysBetween('2024-01-07', date));
-  const first = day % SHOULDER_CARE.length;
+  const warmed = new Set(warmup.map((d) => d.drillId));
+  const shoulders = SHOULDER_CARE.map((_, i) => SHOULDER_CARE[(day + i) % SHOULDER_CARE.length]).filter((d) => !warmed.has(d.drillId));
   const has = (s: Stress) => chosen.some((c) => c.skill.stress.includes(s));
   const forearms = climbed || has('pull') || has('grip');
   const hands = climbed || !has('wrist') ? FOREARM_CARE : forearms && day % 2 ? FOREARM_CARE : WRIST_CARE;
-  return [SHOULDER_CARE[first], SHOULDER_CARE[(first + 1) % SHOULDER_CARE.length], hands];
+  return [...shoulders.slice(0, 2), hands];
 }
 
 type Area = 'forearms' | 'wrists' | 'chest' | 'lats' | 'hipFlexors' | 'hamstrings' | 'hips' | 'adductors' | 'calves' | 'abs';
@@ -541,17 +542,20 @@ function cooldownAreas(items: PlanItem[], climbed: boolean, climber: boolean): A
 
 /**
  * Picks relaxed stretches for the end of a session. Areas on the way to a flexibility goal come first, and each area
- * uses the hardest stretch you've unlocked that isn't already part of the session.
+ * uses the hardest stretch you've unlocked that isn't already part of the session. Areas the session already stretches
+ * are left out, so the cool-down covers the ones it worked instead.
  */
 function cooldownFor(ctx: Context, items: PlanItem[], areas: Area[], max: number): { drills: Drill[]; seconds: number } {
   const { progress } = ctx.input;
-  const used = new Set(items.map((i) => i.skillId));
+  const inSession = new Set(items.map((i) => i.skillId));
+  const used = new Set(inSession);
   const goalAreas = (Object.keys(COOLDOWN) as Area[]).filter((a) => COOLDOWN[a].skills.some((id) => ctx.goalFor.has(id)));
   const drills: Drill[] = [];
   let seconds = 0;
   for (const area of new Set([...goalAreas, ...areas])) {
     if (drills.length >= max) break;
     const { skills, fallback } = COOLDOWN[area];
+    if (skills.some((s) => inSession.has(s))) continue;
     const id = [...skills.filter((s) => ctx.goalFor.has(s)), ...skills].find((s) => progress.status[s] !== 'locked' && !used.has(s));
     if (id) {
       const skill = getSkill(id);
@@ -744,10 +748,11 @@ function trainDayPlan(ctx: Context): Plan {
     }
   }
 
+  const warmup = warmupFor(toItems(chosen, ctx));
   return finish(ctx, { title: 'Training day', notes }, chosen, {
-    warmup: warmupFor(toItems(chosen, ctx)),
+    warmup,
     warmupSeconds: WARMUP_SECONDS,
-    finisher: shoulderCare(chosen, input.date, false),
+    finisher: shoulderCare(chosen, input.date, false, warmup),
     cooldown: { climbed: false, max: 4 },
   });
 }
