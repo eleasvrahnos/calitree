@@ -207,34 +207,18 @@ function CheckIn({ ex, onChange }: { ex: ActiveExercise; onChange: (ex: ActiveEx
   const skill = getSkill(ex.skillId);
   return (
     <div className="focus-checkin">
-      {!ex.test && (
-        <>
-          <p className="focus-checkin-ask">How did {skill.name} feel?</p>
-          <div className="segmented small-seg" aria-label="How did it feel?">
-            {FELT.map((f) => (
-              <button key={f.value} className={ex.felt === f.value ? 'active' : ''} onClick={() => onChange({ ...ex, felt: f.value })}>
-                {f.label}
-              </button>
-            ))}
-          </div>
-          <p className="muted small felt-hint">
-            <strong>{FELT.find((f) => f.value === ex.felt)!.label}:</strong> {feltHint(skill, ex.felt)}
-            {ex.fast && ex.felt !== 'hard' && ' Catching up on a goal date, so the target moves one step more than usual.'}
-          </p>
-        </>
-      )}
-      {skill.standardNote && (
-        <label className="option toggle reached">
-          <span>
-            Reached the position
-            <span className="muted small block">
-              {skill.standardNote.charAt(0).toUpperCase() + skill.standardNote.slice(1)}.{' '}
-              {ex.test ? 'Only a set in this position counts toward your rank.' : 'Only sets in this position count toward mastering it.'}
-            </span>
-          </span>
-          <input type="checkbox" checked={!!ex.reached} onChange={(e) => onChange({ ...ex, reached: e.target.checked })} />
-        </label>
-      )}
+      <p className="focus-checkin-ask">How did {skill.name} feel?</p>
+      <div className="segmented small-seg" aria-label="How did it feel?">
+        {FELT.map((f) => (
+          <button key={f.value} className={ex.felt === f.value ? 'active' : ''} onClick={() => onChange({ ...ex, felt: f.value })}>
+            {f.label}
+          </button>
+        ))}
+      </div>
+      <p className="muted small felt-hint">
+        <strong>{FELT.find((f) => f.value === ex.felt)!.label}:</strong> {feltHint(skill, ex.felt)}
+        {ex.fast && ex.felt !== 'hard' && ' Catching up on a goal date, so the target moves one step more than usual.'}
+      </p>
     </div>
   );
 }
@@ -291,7 +275,19 @@ function SetStep({ workout, step, onChange, onLog, onTime, onOpenSkill }: SetSte
           <Icon name="timer" size={18} /> Start timer
         </button>
       )}
-      {set.done && step.set === ex.sets.length - 1 && <CheckIn ex={ex} onChange={onChange} />}
+      {skill.standardNote && (
+        <label className="option toggle reached">
+          <span>
+            Reached the position
+            <span className="muted small block">
+              {skill.standardNote.charAt(0).toUpperCase() + skill.standardNote.slice(1)}.{' '}
+              {ex.test ? 'Only a set in this position counts toward your rank.' : 'Only sets in this position count toward mastering it.'}
+            </span>
+          </span>
+          <input type="checkbox" checked={!!ex.reached} onChange={(e) => onChange({ ...ex, reached: e.target.checked })} />
+        </label>
+      )}
+      {!ex.test && set.done && step.set === ex.sets.length - 1 && <CheckIn ex={ex} onChange={onChange} />}
       <HowTo howTo={skill.howTo} cues={skill.cues} equipment={skill.equipment} demo={demoQuery(skill)} />
     </section>
   );
